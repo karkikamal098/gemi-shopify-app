@@ -1,0 +1,48 @@
+import db from "../db.server";
+import { authenticate, isBillingTest } from "../shopify.server";
+import { PLAN_NAMES, isPlanName, type PlanName } from "./plans";
+import { recordTrialStart } from "./trial.server";
+
+type AdminContext = Awaited<ReturnType<typeof authenticate.admin>>;
+
+// Checking billing with Shopify on every page load adds a network call to each
+// navigation (bad for the Built for Shopify speed targets). The result is
+// cached on the Shop row for a few minutes, and the app_subscriptions/update
+// webhook clears the cache whenever the subscription changes.
+const PLAN_CACHE_MS = 10 * 60 * 1000;
+
+/** The store's active Gemi plan, or null if it has none. */
+export async function getActivePlan(
+  { billing, session }: AdminContext,
+  { fresh = false } = {},
+): Promise<PlanName | null> {
+  const shopRow = await db.shop.findUnique({ where: { shop: session.shop } });
+  const cacheValid =
+    !fresh &&
+    shopRow?.planCheckedAt &&
+    Date.now() - shopRow.planCheckedAt.getTime() < PLAN_CACHE_MS;
+  if (cacheValid && isPlanName(shopRow?.plan)) return shopRow!.plan as PlanName;
+
+  const { hasActivePayment, appSubscriptions } = await billing.check({
+    plans: PLAN_NAMES,
+    isTest: isBillingTest,
+  });
+  const subscription = hasActivePayment ? appSubscriptions[0] : undefined;
+  const plan = subscription && isPlanName(subscription.name) ? subscription.name : null;
+
+  if (subscription) {
+    // First subscription marks the start of the store's one free trial.
+    await recordTrialStart(session.shop, new Date(subscription.createdAt));
+  }
+  await db.shop.upsert({
+    where: { shop: session.shop },
+    create: { shop: session.shop, plan, planCheckedAt: new Date() },
+    update: { plan, planCheckedAt: new Date() },
+  });
+  return plan;
+}
+
+/** Called by the app_subscriptions/update webhook: force a fresh check next time. */
+export async function clearPlanCache(shop: string) {
+  await db.shop.updateMany({ where: { shop }, data: { planCheckedAt: null } });
+}

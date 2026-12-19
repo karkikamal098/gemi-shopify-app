@@ -1,0 +1,44 @@
+# Gemi app configuration. Link it to your app in the Partner Dashboard with:
+#   npm run config:link
+# That command fills in client_id, application_url and redirect URLs.
+client_id = ""
+name = "Gemi: ChatGPT & Claude SEO"
+embedded = true
+
+[access_scopes]
+# Request only what each shipped feature needs (App Store requirement 3.2).
+# Step 1 needs product read access for the catalog scan that comes next.
+# Add write_products only when the fix engine ships; read_orders (protected
+# customer data, needs approval) only when revenue attribution ships.
+scopes = "read_products"
+
+[webhooks]
+api_version = "2026-10"
+
+  # Handled by: /app/routes/webhooks.app.uninstalled.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app/uninstalled" ]
+  uri = "/webhooks/app/uninstalled"
+
+  # Handled by: /app/routes/webhooks.app.scopes_update.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app/scopes_update" ]
+  uri = "/webhooks/app/scopes_update"
+
+  # Handled by: /app/routes/webhooks.app_subscriptions.update.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "app_subscriptions/update" ]
+  uri = "/webhooks/app_subscriptions/update"
+
+  # Mandatory privacy (compliance) webhooks. Required for every App Store app.
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/data_request" ]
+  uri = "/webhooks/customers/data_request"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "customers/redact" ]
+  uri = "/webhooks/customers/redact"
+
+  [[webhooks.subscriptions]]
+  compliance_topics = [ "shop/redact" ]
+  uri = "/webhooks/shop/redact"

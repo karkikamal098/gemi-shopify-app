@@ -1,0 +1,80 @@
+// Gemi database schema.
+// Step 1 (foundation): sessions, shops, trial ledger, webhook de-duplication,
+// and a log of privacy (compliance) requests.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Required by @shopify/shopify-app-session-storage-prisma. Do not rename fields.
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+// One row per store that has installed Gemi. Deleted on shop/redact.
+model Shop {
+  id            String    @id @default(cuid())
+  shop          String    @unique // myshopify domain, e.g. example.myshopify.com
+  installedAt   DateTime  @default(now())
+  uninstalledAt DateTime?
+  plan          String? // Starter | Growth | Pro, cached from Shopify Billing
+  planCheckedAt DateTime? // when the cached plan was last confirmed with Shopify
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+// Remembers when a store first started its free trial, so uninstalling and
+// reinstalling does not give a fresh 7 days. Holds only a salted hash of the
+// shop domain and a date (no merchant data), so it is kept after shop/redact.
+model TrialLedger {
+  shopHash       String   @id
+  trialStartedAt DateTime
+  createdAt      DateTime @default(now())
+}
+
+// Shopify can deliver the same webhook more than once. Each delivery id is
+// stored once; a second insert with the same id means "already handled".
+model WebhookReceipt {
+  webhookId  String   @id
+  shop       String
+  topic      String
+  receivedAt DateTime @default(now())
+
+  @@index([shop])
+  @@index([receivedAt])
+}
+
+// Audit trail showing privacy requests were completed within 30 days.
+// Stores no customer personal data: only the topic, a hashed shop and status.
+model ComplianceLog {
+  id          String    @id @default(cuid())
+  topic       String // customers/data_request | customers/redact | shop/redact
+  shopHash    String
+  webhookId   String?   @unique
+  receivedAt  DateTime  @default(now())
+  completedAt DateTime?
+  note        String?
+}
