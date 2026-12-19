@@ -18,12 +18,24 @@ Built on Shopify's official React Router app template.
 - Postgres, Docker Compose and Caddy (HTTPS) for a single VPS
 - `/healthz` health check
 
-Next: Step 2, catalog sync (bulk operations, webhook queue, rate-limit throttler).
+**Step 2: Catalog sync**
+
+- First full sync with a Shopify bulk operation (handles 100k+ products; results streamed line by line)
+- Bulk progress polling, with the `bulk_operations/finish` webhook as a shortcut and automatic retries
+- Product webhooks answered instantly, queued in Redis (BullMQ) and merged: 50 saves of one product in a minute become one sync
+- Change detection by field hash, so Shopify's background `updatedAt` bumps cause no work
+- Rate-limit-aware GraphQL helper that waits exactly as long as the store's bucket needs
+- Nightly reconciliation (03:17 UTC) that catches missed webhooks and deleted products
+- Gemi tracks **active** products only: what shoppers and AI assistants can see
+- Home page shows live scan progress
+
+Next: Step 3, AI Readiness scan and score.
 
 ## Requirements
 
 - Node.js 22.20+ (or 24.5+)
-- PostgreSQL 14+ (local or Docker)
+- PostgreSQL 14+ (local, Docker or Supabase)
+- Redis 6.2+ for background jobs (Docker: `docker run -d -p 6379:6379 redis:7-alpine`)
 - A Shopify Partner account and a development store
 - Shopify CLI: `npm install -g @shopify/cli@latest`
 
@@ -35,6 +47,7 @@ cp .env.example .env              # fill in DATABASE_URL and SHOP_HASH_SALT
 npm run config:link               # connect to your app in the Partner Dashboard
 npx prisma migrate deploy         # create the tables
 npm run dev                       # starts a tunnel and opens the app on your dev store
+npm run worker                    # in a second terminal: background jobs
 ```
 
 `npm run dev` fills in `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_APP_URL` for you.
@@ -43,7 +56,7 @@ Billing always uses test charges in development.
 Run the tests and checks:
 
 ```bash
-npx vitest run
+npm test
 npm run typecheck
 npm run lint
 ```
@@ -58,7 +71,8 @@ npm run lint
    ```bash
    docker compose up -d --build
    ```
-   Migrations run automatically when the app container starts.
+   Migrations run automatically when the app container starts. The `worker`
+   service runs background jobs.
 5. Push the app config (URLs, scopes, webhooks) to Shopify:
    ```bash
    npm run deploy

@@ -76,8 +76,10 @@ export async function handleShopRedact(shop: string, webhookId: string | undefin
   await db.$transaction([
     db.session.deleteMany({ where: { shop } }),
     db.webhookReceipt.deleteMany({ where: { shop } }),
+    db.product.deleteMany({ where: { shop } }),
+    db.catalogSync.deleteMany({ where: { shop } }),
     db.shop.deleteMany({ where: { shop } }),
-    // Add every new per-shop table here as Gemi grows (products, scans, ...).
+    // Add every new per-shop table here as Gemi grows.
   ]);
   await logCompleted("shop/redact", shop, webhookId, "All store data deleted.");
 }

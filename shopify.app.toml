@@ -30,6 +30,19 @@ api_version = "2026-10"
   topics = [ "app_subscriptions/update" ]
   uri = "/webhooks/app_subscriptions/update"
 
+  # Catalog sync. include_fields keeps payloads small: the worker reads the
+  # full product from the API anyway (after a short delay that merges bursts).
+  # Handled by: /app/routes/webhooks.products.update.tsx (checks the topic)
+  [[webhooks.subscriptions]]
+  topics = [ "products/create", "products/update", "products/delete" ]
+  uri = "/webhooks/products/update"
+  include_fields = [ "id", "admin_graphql_api_id", "updated_at" ]
+
+  # Handled by: /app/routes/webhooks.bulk_operations.finish.tsx
+  [[webhooks.subscriptions]]
+  topics = [ "bulk_operations/finish" ]
+  uri = "/webhooks/bulk_operations/finish"
+
   # Mandatory privacy (compliance) webhooks. Required for every App Store app.
   [[webhooks.subscriptions]]
   compliance_topics = [ "customers/data_request" ]

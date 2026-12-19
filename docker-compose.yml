@@ -21,6 +21,22 @@ services:
       timeout: 5s
       retries: 3
 
+  # Background jobs: catalog sync, webhooks processing, nightly reconcile.
+  worker:
+    build: .
+    command: ["npx", "tsx", "worker/index.ts"]
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://gemi:${POSTGRES_PASSWORD}@postgres:5432/gemi
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      app:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:

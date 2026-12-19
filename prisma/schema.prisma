@@ -78,3 +78,59 @@ model ComplianceLog {
   completedAt DateTime?
   note        String?
 }
+
+// ---------------------------------------------------------------------------
+// Step 2: catalog sync
+// ---------------------------------------------------------------------------
+
+// Gemi's copy of each product: only what the AI Readiness scan needs.
+// Kept in sync by a bulk operation (first sync), product webhooks, and a
+// nightly reconciliation job. Deleted on shop/redact.
+model Product {
+  id                String    @id @default(cuid())
+  shop              String
+  productGid        String // gid://shopify/Product/123
+  handle            String
+  title             String
+  status            String // ACTIVE | DRAFT | ARCHIVED | UNLISTED
+  vendor            String?
+  productType       String?
+  category          String? // Shopify taxonomy full name
+  tags              String[]
+  descriptionLength Int       @default(0) // characters of plain text
+  seoTitle          String?
+  seoDescription    String?
+  onlineStoreUrl    String?
+  priceMin          Decimal?  @db.Decimal(14, 2)
+  priceMax          Decimal?  @db.Decimal(14, 2)
+  currencyCode      String?
+  variantCount      Int       @default(0)
+  variantsWithSku   Int       @default(0)
+  availableVariants Int       @default(0)
+  imageCount        Int       @default(0)
+  imagesMissingAlt  Int       @default(0)
+  shopifyUpdatedAt  DateTime
+  fieldsHash        String // hash of the fields above; skip work when unchanged
+  lastSyncRunId     String? // the CatalogSync run that last saw this product
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([shop, productGid])
+  @@index([shop, status])
+}
+
+// One row per catalog sync run (full bulk sync or nightly reconciliation).
+model CatalogSync {
+  id              String    @id @default(cuid())
+  shop            String
+  kind            String // FULL | RECONCILE
+  status          String // RUNNING | PROCESSING | COMPLETED | FAILED
+  bulkOperationId String?   @unique
+  objectCount     Int       @default(0) // progress reported by Shopify
+  productsSynced  Int       @default(0)
+  error           String?
+  startedAt       DateTime  @default(now())
+  finishedAt      DateTime?
+
+  @@index([shop, startedAt])
+}
