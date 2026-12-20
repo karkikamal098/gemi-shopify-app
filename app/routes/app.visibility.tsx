@@ -1,5 +1,14 @@
-import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
+import type {
+  ActionFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "react-router";
+import {
+  Form,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import db from "../db.server";
@@ -24,21 +33,37 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const limits = await limitsFor(shop);
   const engineKeys = limits ? enginesFor(limits) : [];
 
-  const [prompts, latest, summaries, competitors, suggestions] = await Promise.all([
-    db.trackedPrompt.findMany({ where: { shop, active: true }, orderBy: { createdAt: "asc" } }),
-    latestResults(shop),
-    engineSummaries(shop),
-    topCompetitors(shop),
-    suggestPrompts(shop),
-  ]);
+  const [prompts, latest, summaries, competitors, suggestions] =
+    await Promise.all([
+      db.trackedPrompt.findMany({
+        where: { shop, active: true },
+        orderBy: { createdAt: "asc" },
+      }),
+      latestResults(shop),
+      engineSummaries(shop),
+      topCompetitors(shop),
+      suggestPrompts(shop),
+    ]);
 
   return {
     limits,
-    engines: ENGINES.filter((e) => engineKeys.includes(e.key)).map((e) => ({ key: e.key, label: e.label })),
-    prompts: prompts.map((p: { id: string; text: string }) => ({ id: p.id, text: p.text })),
-    latest: latest.map((r) => ({ ...r, ranAt: new Date(r.ranAt).toISOString() })),
+    engines: ENGINES.filter((e) => engineKeys.includes(e.key)).map((e) => ({
+      key: e.key,
+      label: e.label,
+    })),
+    prompts: prompts.map((p: { id: string; text: string }) => ({
+      id: p.id,
+      text: p.text,
+    })),
+    latest: latest.map((r) => ({
+      ...r,
+      ranAt: new Date(r.ranAt).toISOString(),
+    })),
     summaries,
-    competitors: competitors.map((c) => ({ name: c.name, mentions: Number(c.mentions) })),
+    competitors: competitors.map((c) => ({
+      name: c.name,
+      mentions: Number(c.mentions),
+    })),
     suggestions,
   };
 };
@@ -48,8 +73,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   const intent = form.get("intent");
   if (intent === "add") {
-    const result = await addPrompt(session.shop, String(form.get("text") ?? ""));
-    return result.ok ? { ok: true as const } : { ok: false as const, error: result.error };
+    const result = await addPrompt(
+      session.shop,
+      String(form.get("text") ?? ""),
+    );
+    return result.ok
+      ? { ok: true as const }
+      : { ok: false as const, error: result.error };
   }
   if (intent === "remove") {
     await removePrompt(session.shop, String(form.get("promptId") ?? ""));
@@ -58,15 +88,37 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return { ok: false as const, error: "Unknown action." };
 };
 
-function ResultBadge({ result }: { result?: { mentioned: boolean; position: number | null; error: string | null } }) {
+function ResultBadge({
+  result,
+}: {
+  result?: {
+    mentioned: boolean;
+    position: number | null;
+    error: string | null;
+  };
+}) {
   if (!result) return <s-badge>Pending</s-badge>;
-  if (result.error) return <s-badge tone="warning">Couldn&apos;t check</s-badge>;
-  if (!result.mentioned) return <s-badge tone="critical">Not mentioned</s-badge>;
-  return <s-badge tone="success">{result.position ? `Mentioned #${result.position}` : "Mentioned"}</s-badge>;
+  if (result.error)
+    return <s-badge tone="warning">Couldn&apos;t check</s-badge>;
+  if (!result.mentioned)
+    return <s-badge tone="critical">Not mentioned</s-badge>;
+  return (
+    <s-badge tone="success">
+      {result.position ? `Mentioned #${result.position}` : "Mentioned"}
+    </s-badge>
+  );
 }
 
 export default function Visibility() {
-  const { limits, engines, prompts, latest, summaries, competitors, suggestions } = useLoaderData<typeof loader>();
+  const {
+    limits,
+    engines,
+    prompts,
+    latest,
+    summaries,
+    competitors,
+    suggestions,
+  } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
@@ -79,39 +131,77 @@ export default function Visibility() {
     <s-page heading="AI visibility">
       {engines.length === 0 ? (
         <s-banner tone="info" heading="Tracking starts soon">
-          You can add prompts now. Gemi will start asking AI assistants about them as soon as tracking is
-          switched on, and results will appear here.
+          You can add prompts now. Gemi will start asking AI assistants about
+          them as soon as tracking is switched on, and results will appear here.
         </s-banner>
       ) : null}
 
       {summaries.length > 0 ? (
         <s-section heading="How often AI mentions your store (last 30 days)">
-          <s-grid gridTemplateColumns="@container (inline-size > 600px) 1fr 1fr 1fr 1fr, 1fr 1fr" gap="base">
-            {summaries.map((s) => (
-              <s-box key={s.engine} padding="base" border="base" borderRadius="base">
-                <s-stack direction="block" gap="small-200">
-                  <s-text color="subdued">{s.label}</s-text>
-                  <s-heading>{s.mentionRate}%</s-heading>
-                  <s-text color="subdued">
-                    {s.mentions} of {s.runs} answers
-                  </s-text>
-                </s-stack>
-              </s-box>
-            ))}
-          </s-grid>
+          <s-query-container>
+            <s-grid
+              gridTemplateColumns="@container (inline-size > 600px) 1fr 1fr 1fr 1fr, 1fr 1fr"
+              gap="base"
+            >
+              {summaries.map((s) => (
+                <s-box
+                  key={s.engine}
+                  padding="base"
+                  background="base"
+                  border="base"
+                  borderRadius="large"
+                >
+                  <s-stack direction="block" gap="small-200">
+                    <s-text color="subdued">{s.label}</s-text>
+                    <s-text type="strong">
+                      <span style={{ fontSize: "1.5rem", lineHeight: 1.2 }}>
+                        {s.mentionRate}%
+                      </span>
+                    </s-text>
+                    <s-progress
+                      value={s.mentionRate}
+                      max={100}
+                      accessibilityLabel={`${s.label} mention rate`}
+                    />
+                    <s-text color="subdued">
+                      {s.mentions} of {s.runs} answers
+                    </s-text>
+                  </s-stack>
+                </s-box>
+              ))}
+            </s-grid>
+          </s-query-container>
         </s-section>
       ) : null}
 
       <s-section heading="Tracked prompts">
         <s-stack direction="block" gap="base">
-          <s-paragraph>
+          <s-text color="subdued">
             Questions a shopper might ask an AI assistant. Gemi asks each one{" "}
-            {limits?.runEveryDays === 1 ? "every day" : "every week"} and checks whether your store is in
-            the answer.
-            {limits ? ` ${prompts.length} of ${limits.prompts} used${limits.inTrial ? " (free trial limit)" : ""}.` : ""}
-          </s-paragraph>
+            {limits?.runEveryDays === 1 ? "every day" : "every week"} and checks
+            whether your store is in the answer.
+          </s-text>
+          {limits ? (
+            <s-stack direction="block" gap="small-300">
+              <s-progress
+                value={prompts.length}
+                max={limits.prompts}
+                tone={atLimit ? "warning" : undefined}
+                accessibilityLabel="Tracked prompts used"
+              />
+              <s-text color="subdued">
+                {prompts.length} of {limits.prompts} prompts used
+                {limits.inTrial ? " (free trial limit)" : ""}
+                {atLimit
+                  ? ". Remove a prompt or upgrade your plan to add more."
+                  : ""}
+              </s-text>
+            </s-stack>
+          ) : null}
 
-          {actionData && !actionData.ok ? <s-banner tone="critical">{actionData.error}</s-banner> : null}
+          {actionData && !actionData.ok ? (
+            <s-banner tone="critical">{actionData.error}</s-banner>
+          ) : null}
 
           <Form method="post">
             <input type="hidden" name="intent" value="add" />
@@ -122,29 +212,47 @@ export default function Visibility() {
                 placeholder="e.g. What's the best eco-friendly yoga mat?"
                 disabled={atLimit}
               />
-              <s-button type="submit" variant="primary" disabled={atLimit} loading={busy}>
+              <s-button
+                type="submit"
+                variant="primary"
+                disabled={atLimit}
+                loading={busy}
+              >
                 Add
               </s-button>
             </s-stack>
           </Form>
 
           {suggestions.length > 0 && !atLimit ? (
-            <s-stack direction="inline" gap="small-200">
-              <s-text color="subdued">Ideas from your catalog:</s-text>
-              {suggestions.map((text) => (
-                <Form method="post" key={text}>
-                  <input type="hidden" name="intent" value="add" />
-                  <input type="hidden" name="text" value={text} />
-                  <s-button type="submit" variant="tertiary">
-                    + {text}
-                  </s-button>
-                </Form>
-              ))}
+            <s-stack direction="block" gap="small-200">
+              <s-text color="subdued">
+                Ideas from your catalog. Click one to track it:
+              </s-text>
+              <s-stack direction="inline" gap="small-200">
+                {suggestions.map((text) => (
+                  <Form method="post" key={text}>
+                    <input type="hidden" name="intent" value="add" />
+                    <input type="hidden" name="text" value={text} />
+                    <s-button type="submit" variant="secondary" icon="plus">
+                      {text}
+                    </s-button>
+                  </Form>
+                ))}
+              </s-stack>
             </s-stack>
           ) : null}
 
           {prompts.length === 0 ? (
-            <s-paragraph>No prompts yet.</s-paragraph>
+            <s-box padding="large" background="subdued" borderRadius="large">
+              <s-stack direction="block" gap="small-200" alignItems="center">
+                <s-icon type="search" />
+                <s-text type="strong">Add your first prompt</s-text>
+                <s-text color="subdued">
+                  Type a question above, or pick one of the ideas from your
+                  catalog. Results appear after the next check.
+                </s-text>
+              </s-stack>
+            </s-box>
           ) : (
             <s-table>
               <s-table-header-row>
@@ -167,7 +275,11 @@ export default function Visibility() {
                       <Form method="post">
                         <input type="hidden" name="intent" value="remove" />
                         <input type="hidden" name="promptId" value={p.id} />
-                        <s-button type="submit" variant="tertiary" tone="critical">
+                        <s-button
+                          type="submit"
+                          variant="tertiary"
+                          tone="critical"
+                        >
                           Remove
                         </s-button>
                       </Form>
@@ -182,13 +294,28 @@ export default function Visibility() {
 
       {competitors.length > 0 ? (
         <s-section heading="Brands AI recommends for your prompts">
-          <s-unordered-list>
-            {competitors.map((c) => (
-              <s-list-item key={c.name}>
-                {c.name} · {c.mentions} {c.mentions === 1 ? "answer" : "answers"}
-              </s-list-item>
-            ))}
-          </s-unordered-list>
+          <s-stack direction="block" gap="base">
+            <s-text color="subdued">
+              Other brands that AI assistants named in answers to your prompts.
+              These are the stores you compete with in AI search.
+            </s-text>
+            <s-table>
+              <s-table-header-row>
+                <s-table-header>Brand</s-table-header>
+                <s-table-header format="numeric">
+                  Answers it appeared in
+                </s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {competitors.map((c) => (
+                  <s-table-row key={c.name}>
+                    <s-table-cell>{c.name}</s-table-cell>
+                    <s-table-cell>{c.mentions.toLocaleString()}</s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
+          </s-stack>
         </s-section>
       ) : null}
     </s-page>

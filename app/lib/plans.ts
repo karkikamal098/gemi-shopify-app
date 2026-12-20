@@ -20,6 +20,7 @@ export interface PlanInfo {
   name: PlanName;
   priceUsd: number;
   summary: string;
+  popular?: boolean; // shows a "Most popular" badge on the Plans page
   features: PlanFeature[];
 }
 
@@ -60,6 +61,7 @@ export const PLANS: PlanInfo[] = [
   {
     name: PLAN_GROWTH,
     priceUsd: 49,
+    popular: true,
     summary: "For stores that want daily AI visibility tracking",
     features: [
       { text: "Everything in Starter" },

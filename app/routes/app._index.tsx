@@ -1,6 +1,15 @@
 import { useEffect } from "react";
-import type { ActionFunctionArgs, HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Form, useLoaderData, useNavigation, useRevalidator } from "react-router";
+import type {
+  ActionFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "react-router";
+import {
+  Form,
+  useLoaderData,
+  useNavigation,
+  useRevalidator,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import db from "../db.server";
@@ -32,11 +41,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     getReadiness(shop),
     db.shop.findUnique({
       where: { shop },
-      select: { indexNowSubmitted: true, indexNowLastStatus: true, indexNowLastSubmitAt: true },
+      select: {
+        indexNowSubmitted: true,
+        indexNowLastStatus: true,
+        indexNowLastSubmitAt: true,
+      },
     }),
     db.storeCheck.findUnique({
       where: { shop },
-      select: { schemaEmbedEnabled: true, themeProductSchema: true, indexNowKeyReachable: true, passwordProtected: true },
+      select: {
+        schemaEmbedEnabled: true,
+        themeProductSchema: true,
+        indexNowKeyReachable: true,
+        passwordProtected: true,
+      },
     }),
     trafficSummary(shop, 30),
   ]);
@@ -77,17 +95,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 type StepStatus = "done" | "pending" | "running" | "failed";
 
-const ICONS: Record<StepStatus, "check-circle-filled" | "circle-dashed" | "clock" | "alert-circle"> = {
+const ICONS: Record<
+  StepStatus,
+  "check-circle-filled" | "circle-dashed" | "clock" | "alert-circle"
+> = {
   done: "check-circle-filled",
   pending: "circle-dashed",
   running: "clock",
   failed: "alert-circle",
 };
 
-function SetupStep({ title, description, status }: { title: string; description: string; status: StepStatus }) {
+function SetupStep({
+  title,
+  description,
+  status,
+}: {
+  title: string;
+  description: string;
+  status: StepStatus;
+}) {
   return (
     <s-stack direction="inline" gap="base" alignItems="center">
-      <s-icon type={ICONS[status]} tone={status === "failed" ? "critical" : undefined} />
+      <s-icon
+        type={ICONS[status]}
+        tone={status === "failed" ? "critical" : undefined}
+      />
       <s-stack direction="block" gap="small-300">
         <s-text type="strong">{title}</s-text>
         <s-text color="subdued">{description}</s-text>
@@ -98,8 +130,12 @@ function SetupStep({ title, description, status }: { title: string; description:
 
 type LoaderData = Awaited<ReturnType<typeof loader>>;
 
-function catalogStep(sync: LoaderData["sync"], productCount: number): { status: StepStatus; description: string } {
-  if (!sync) return { status: "running", description: "Starting your catalog scan…" };
+function catalogStep(
+  sync: LoaderData["sync"],
+  productCount: number,
+): { status: StepStatus; description: string } {
+  if (!sync)
+    return { status: "running", description: "Starting your catalog scan…" };
   if (sync.status === "RUNNING") {
     return {
       status: "running",
@@ -108,9 +144,14 @@ function catalogStep(sync: LoaderData["sync"], productCount: number): { status: 
         : "Reading your catalog… This can take a few minutes for large stores.",
     };
   }
-  if (sync.status === "PROCESSING") return { status: "running", description: "Saving your products…" };
+  if (sync.status === "PROCESSING")
+    return { status: "running", description: "Saving your products…" };
   if (sync.status === "FAILED") {
-    return { status: "failed", description: "The catalog scan didn't finish. Gemi will retry automatically." };
+    return {
+      status: "failed",
+      description:
+        "The catalog scan didn't finish. Gemi will retry automatically.",
+    };
   }
   return {
     status: "done",
@@ -126,7 +167,16 @@ function scoreTone(score: number): "success" | "warning" | "critical" {
 
 export default function Index() {
   const data = useLoaderData<typeof loader>();
-  const { apiKey, plan, readiness, sync, indexNow, schemaEmbedEnabled, themeProductSchema, traffic } = data;
+  const {
+    apiKey,
+    plan,
+    readiness,
+    sync,
+    indexNow,
+    schemaEmbedEnabled,
+    themeProductSchema,
+    traffic,
+  } = data;
   const revalidator = useRevalidator();
   const navigation = useNavigation();
   const catalog = catalogStep(sync, readiness.productCount);
@@ -144,11 +194,18 @@ export default function Index() {
   const topFixes = [
     ...readiness.storeIssues.map((issue) => ({
       key: issue.key,
-      title: issue.key === "schema-embed" ? "Turn on structured data" : issue.title,
+      title:
+        issue.key === "schema-embed" ? "Turn on structured data" : issue.title,
       detail: issue.howToFix,
       badge: issue.severity === "critical" ? "Critical" : "Store setup",
-      tone: issue.severity === "critical" ? ("critical" as const) : ("warning" as const),
-      href: issue.key === "schema-embed" ? activateSchemaEmbedUrl(apiKey) : undefined,
+      tone:
+        issue.severity === "critical"
+          ? ("critical" as const)
+          : ("warning" as const),
+      href:
+        issue.key === "schema-embed"
+          ? activateSchemaEmbedUrl(apiKey)
+          : undefined,
     })),
     ...readiness.productIssues.map((issue) => ({
       key: issue.key,
@@ -168,10 +225,12 @@ export default function Index() {
       ? "On. Your theme also adds its own product schema; Gemi's is more complete, so you can leave both on or turn off Product schema in the embed settings."
       : "On. Products, your brand and breadcrumbs have structured data.";
   } else if (schemaEmbedEnabled === false) {
-    embedDescription = "Off. Use the 'Turn on structured data' fix above, then click Save in the theme editor.";
+    embedDescription =
+      "Off. Use the 'Turn on structured data' fix above, then click Save in the theme editor.";
   }
 
-  let indexNowDescription = "Changed products are sent to Bing and other IndexNow engines within minutes.";
+  let indexNowDescription =
+    "Changed products are sent to Bing and other IndexNow engines within minutes.";
   let indexNowStatus: StepStatus = indexNow.submitted > 0 ? "done" : "pending";
   if (data.passwordProtected) {
     indexNowDescription = "Paused while your store is password protected.";
@@ -183,96 +242,291 @@ export default function Index() {
     indexNowDescription = `${indexNow.submitted.toLocaleString()} page updates sent so far.`;
   }
 
+  const totals = traffic.reduce(
+    (sum, t) => ({
+      visits: sum.visits + t.visits,
+      orders: sum.orders + t.orders,
+      revenue: sum.revenue + t.revenue,
+    }),
+    { visits: 0, orders: 0, revenue: 0 },
+  );
+  const currency = traffic.find((t) => t.currency)?.currency ?? null;
+  const money = (value: number) =>
+    value.toLocaleString(
+      undefined,
+      currency ? { style: "currency", currency } : { maximumFractionDigits: 2 },
+    );
+  const openFixes =
+    readiness.storeIssues.length + readiness.productIssues.length;
+
+  const steps = [
+    {
+      title: "Plan",
+      description: plan ? `${plan} plan is active.` : "No active plan.",
+      status: (plan ? "done" : "pending") as StepStatus,
+    },
+    {
+      title: "Catalog scan",
+      description: catalog.description,
+      status: catalog.status,
+    },
+    {
+      title: "Structured data",
+      description: embedDescription,
+      status: embedStatus,
+    },
+    {
+      title: "Instant indexing (IndexNow)",
+      description: indexNowDescription,
+      status: indexNowStatus,
+    },
+  ];
+  const stepsDone = steps.filter((step) => step.status === "done").length;
+  const setupComplete = stepsDone === steps.length;
+
   return (
     <s-page heading="Gemi">
-      <s-section heading="AI Readiness">
-        {readiness.score === null ? (
-          <s-paragraph>Your score appears after the first catalog scan.</s-paragraph>
-        ) : (
+      <s-button slot="primary-action" href="/app/fixes">
+        See all fixes
+      </s-button>
+
+      {!setupComplete ? (
+        <s-section
+          heading={`Get set up (${stepsDone} of ${steps.length} done)`}
+        >
           <s-stack direction="block" gap="base">
+            <s-progress
+              value={stepsDone}
+              max={steps.length}
+              accessibilityLabel="Setup progress"
+            />
+            {steps.map((step) => (
+              <SetupStep
+                key={step.title}
+                title={step.title}
+                description={step.description}
+                status={step.status}
+              />
+            ))}
             <s-stack direction="inline" gap="base" alignItems="center">
-              <s-heading>{readiness.score} / 100</s-heading>
-              <s-badge tone={scoreTone(readiness.score)}>
-                {readiness.score >= 80 ? "Good" : readiness.score >= 50 ? "Needs work" : "Poor"}
-              </s-badge>
+              <Form method="post">
+                <s-button type="submit" loading={checking}>
+                  Check again
+                </s-button>
+              </Form>
+              {readiness.storeCheckedAt ? (
+                <s-text color="subdued">
+                  Last checked{" "}
+                  {new Date(readiness.storeCheckedAt).toLocaleString()}
+                </s-text>
+              ) : null}
             </s-stack>
-            <s-progress value={readiness.score} max={100} tone={scoreTone(readiness.score)} accessibilityLabel="AI Readiness score" />
-            <s-text color="subdued">
-              How ready your store is to be understood and recommended by AI assistants. 60% product
-              data, 40% store setup.
-            </s-text>
           </s-stack>
-        )}
-      </s-section>
+        </s-section>
+      ) : null}
+
+      <s-query-container>
+        <s-grid
+          gridTemplateColumns="@container (inline-size > 760px) 2fr 1fr 1fr 1fr, 1fr 1fr"
+          gap="base"
+        >
+          <s-box
+            padding="base"
+            background="base"
+            border="base"
+            borderRadius="large"
+          >
+            <s-stack direction="block" gap="small-200">
+              <s-text color="subdued">AI Readiness</s-text>
+              {readiness.score === null ? (
+                <s-text color="subdued">
+                  Appears after the first catalog scan
+                </s-text>
+              ) : (
+                <>
+                  <s-stack
+                    direction="inline"
+                    gap="small-200"
+                    alignItems="center"
+                  >
+                    <s-text type="strong">
+                      <span style={{ fontSize: "2rem", lineHeight: 1.1 }}>
+                        {readiness.score}
+                      </span>
+                    </s-text>
+                    <s-text color="subdued">/ 100</s-text>
+                    <s-badge tone={scoreTone(readiness.score)}>
+                      {readiness.score >= 80
+                        ? "Good"
+                        : readiness.score >= 50
+                          ? "Needs work"
+                          : "Poor"}
+                    </s-badge>
+                  </s-stack>
+                  <s-progress
+                    value={readiness.score}
+                    max={100}
+                    tone={scoreTone(readiness.score)}
+                    accessibilityLabel="AI Readiness score"
+                  />
+                </>
+              )}
+            </s-stack>
+          </s-box>
+          <Stat
+            label="Products scanned"
+            value={readiness.productCount.toLocaleString()}
+          />
+          <Stat label="Open fixes" value={openFixes.toLocaleString()} />
+          <Stat
+            label="AI visits (30 days)"
+            value={totals.visits.toLocaleString()}
+          />
+        </s-grid>
+      </s-query-container>
 
       <s-section heading="Top fixes">
         {topFixes.length === 0 ? (
-          <s-paragraph>
-            {readiness.score === null ? "Fixes appear after the first scan." : "No issues found. Nice work."}
-          </s-paragraph>
+          <s-stack direction="inline" gap="small-200" alignItems="center">
+            {readiness.score === null ? null : (
+              <s-icon type="check-circle-filled" tone="success" />
+            )}
+            <s-text color="subdued">
+              {readiness.score === null
+                ? "Fixes appear after the first scan."
+                : "No issues found. Nice work."}
+            </s-text>
+          </s-stack>
         ) : (
-          <s-stack direction="block" gap="base">
-            {topFixes.map((fix) => (
-              <s-stack key={fix.key} direction="inline" gap="base" alignItems="center">
-                <s-badge tone={fix.tone}>{fix.badge}</s-badge>
-                <s-stack direction="block" gap="small-300">
-                  {fix.href ? <s-link href={fix.href}>{fix.title}</s-link> : <s-text type="strong">{fix.title}</s-text>}
-                  <s-text color="subdued">{fix.detail}</s-text>
-                </s-stack>
-              </s-stack>
+          <s-stack direction="block" gap="none">
+            {topFixes.map((fix, index) => (
+              <s-box key={fix.key} paddingBlock="small-100">
+                {index > 0 ? <s-divider /> : null}
+                <s-box paddingBlockStart={index > 0 ? "base" : "none"}>
+                  <s-stack
+                    direction="inline"
+                    gap="base"
+                    alignItems="center"
+                    justifyContent="space-between"
+                  >
+                    <s-stack direction="block" gap="small-300">
+                      <s-stack
+                        direction="inline"
+                        gap="small-200"
+                        alignItems="center"
+                      >
+                        <s-text type="strong">{fix.title}</s-text>
+                        <s-badge tone={fix.tone}>{fix.badge}</s-badge>
+                      </s-stack>
+                      <s-text color="subdued">{fix.detail}</s-text>
+                    </s-stack>
+                    {fix.href ? (
+                      <s-button
+                        href={fix.href}
+                        variant={
+                          fix.badge === "Products" ? "secondary" : "primary"
+                        }
+                      >
+                        {fix.key === "schema-embed"
+                          ? "Turn on"
+                          : "View products"}
+                      </s-button>
+                    ) : null}
+                  </s-stack>
+                </s-box>
+              </s-box>
             ))}
-            <s-link href="/app/fixes">See all fixes</s-link>
           </s-stack>
         )}
       </s-section>
 
-      <s-section heading="Visitors from AI assistants (last 30 days)">
+      <s-section heading="Shoppers from AI assistants (last 30 days)">
         {traffic.length === 0 ? (
-          <s-paragraph>
-            No visits from AI assistants yet. Gemi counts shoppers who arrive from ChatGPT, Perplexity, Gemini,
-            Copilot, Claude and others, and the orders they place within 30 days.
-          </s-paragraph>
+          <s-stack direction="block" gap="small-200" alignItems="center">
+            <s-icon type="chart-vertical" />
+            <s-text type="strong">No AI visits yet</s-text>
+            <s-text color="subdued">
+              Gemi counts shoppers who arrive from ChatGPT, Perplexity, Gemini,
+              Copilot, Claude and others, and the orders they place within 30
+              days.
+            </s-text>
+          </s-stack>
         ) : (
-          <s-table>
-            <s-table-header-row>
-              <s-table-header>Assistant</s-table-header>
-              <s-table-header format="numeric">Visits</s-table-header>
-              <s-table-header format="numeric">Orders</s-table-header>
-              <s-table-header format="numeric">Revenue</s-table-header>
-            </s-table-header-row>
-            <s-table-body>
-              {traffic.map((t) => (
-                <s-table-row key={t.source}>
-                  <s-table-cell>{t.label}</s-table-cell>
-                  <s-table-cell>{t.visits.toLocaleString()}</s-table-cell>
-                  <s-table-cell>{t.orders.toLocaleString()}</s-table-cell>
-                  <s-table-cell>
-                    {t.revenue.toLocaleString(undefined, { style: t.currency ? "currency" : "decimal", currency: t.currency ?? undefined })}
-                  </s-table-cell>
-                </s-table-row>
-              ))}
-            </s-table-body>
-          </s-table>
+          <s-stack direction="block" gap="base">
+            <s-query-container>
+              <s-grid
+                gridTemplateColumns="@container (inline-size > 500px) 1fr 1fr 1fr, 1fr"
+                gap="base"
+              >
+                <Stat label="Visits" value={totals.visits.toLocaleString()} />
+                <Stat label="Orders" value={totals.orders.toLocaleString()} />
+                <Stat label="Revenue" value={money(totals.revenue)} />
+              </s-grid>
+            </s-query-container>
+            <s-table>
+              <s-table-header-row>
+                <s-table-header>Assistant</s-table-header>
+                <s-table-header format="numeric">Visits</s-table-header>
+                <s-table-header format="numeric">Orders</s-table-header>
+                <s-table-header format="numeric">Revenue</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {traffic.map((t) => (
+                  <s-table-row key={t.source}>
+                    <s-table-cell>{t.label}</s-table-cell>
+                    <s-table-cell>{t.visits.toLocaleString()}</s-table-cell>
+                    <s-table-cell>{t.orders.toLocaleString()}</s-table-cell>
+                    <s-table-cell>
+                      {t.revenue.toLocaleString(undefined, {
+                        style: t.currency ? "currency" : "decimal",
+                        currency: t.currency ?? undefined,
+                      })}
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
+          </s-stack>
         )}
       </s-section>
 
-      <s-section heading="Setup">
-        <s-stack direction="block" gap="base">
-          <SetupStep title="Plan" description={plan ? `${plan} plan is active.` : "No active plan."} status={plan ? "done" : "pending"} />
-          <SetupStep title="Catalog scan" description={catalog.description} status={catalog.status} />
-          <SetupStep title="Structured data" description={embedDescription} status={embedStatus} />
-          <SetupStep title="Instant indexing (IndexNow)" description={indexNowDescription} status={indexNowStatus} />
-          <Form method="post">
-            <s-button type="submit" loading={checking}>
-              Check again
-            </s-button>
-          </Form>
-          {readiness.storeCheckedAt ? (
-            <s-text color="subdued">Store last checked {new Date(readiness.storeCheckedAt).toLocaleString()}.</s-text>
-          ) : null}
-        </s-stack>
-      </s-section>
+      {setupComplete ? (
+        <s-section>
+          <s-stack
+            direction="inline"
+            gap="base"
+            alignItems="center"
+            justifyContent="space-between"
+          >
+            <s-stack direction="inline" gap="small-200" alignItems="center">
+              <s-icon type="check-circle-filled" tone="success" />
+              <s-text>
+                Setup complete. Gemi keeps your catalog, structured data and
+                indexing up to date.
+              </s-text>
+            </s-stack>
+            <Form method="post">
+              <s-button type="submit" variant="tertiary" loading={checking}>
+                Check again
+              </s-button>
+            </Form>
+          </s-stack>
+        </s-section>
+      ) : null}
     </s-page>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <s-box padding="base" background="base" border="base" borderRadius="large">
+      <s-stack direction="block" gap="small-200">
+        <s-text color="subdued">{label}</s-text>
+        <s-text type="strong">
+          <span style={{ fontSize: "1.5rem", lineHeight: 1.2 }}>{value}</span>
+        </s-text>
+      </s-stack>
+    </s-box>
   );
 }
 

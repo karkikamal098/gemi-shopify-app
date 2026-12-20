@@ -9,33 +9,79 @@ import { activateSchemaEmbedUrl } from "../lib/admin-links";
 // All fixes, worst first: store setup issues, then product data issues.
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
-  return { ...(await getReadiness(session.shop)), apiKey: process.env.SHOPIFY_API_KEY || "" };
+  return {
+    ...(await getReadiness(session.shop)),
+    apiKey: process.env.SHOPIFY_API_KEY || "",
+  };
 };
 
 export default function Fixes() {
-  const { storeIssues, productIssues, productCount, apiKey } = useLoaderData<typeof loader>();
+  const { storeIssues, productIssues, productCount, apiKey } =
+    useLoaderData<typeof loader>();
+
+  const openFixes = storeIssues.length + productIssues.length;
 
   return (
     <s-page heading="Fixes">
+      <s-section>
+        <s-stack direction="inline" gap="small-200" alignItems="center">
+          {openFixes === 0 && productCount ? (
+            <s-icon type="check-circle-filled" tone="success" />
+          ) : null}
+          <s-text color="subdued">
+            {openFixes === 0
+              ? productCount
+                ? "Everything passes. Gemi rechecks your store every night and after product changes."
+                : "Fixes appear after the first catalog scan."
+              : `${openFixes} ${openFixes === 1 ? "fix" : "fixes"} found, worst first. Fixing these raises your AI Readiness score.`}
+          </s-text>
+        </s-stack>
+      </s-section>
+
       {storeIssues.length > 0 ? (
         <s-section heading="Store setup">
-          <s-stack direction="block" gap="large">
-            {storeIssues.map((issue) => (
-              <s-stack key={issue.key} direction="block" gap="small-200">
-                <s-stack direction="inline" gap="small-200" alignItems="center">
-                  <s-badge tone={issue.severity === "critical" ? "critical" : "warning"}>
-                    {issue.severity === "critical" ? "Critical" : "Recommended"}
-                  </s-badge>
-                  <s-text type="strong">{issue.title}</s-text>
+          <s-stack direction="block" gap="base">
+            {storeIssues.map((issue, index) => (
+              <s-stack key={issue.key} direction="block" gap="base">
+                {index > 0 ? <s-divider /> : null}
+                <s-stack
+                  direction="inline"
+                  gap="base"
+                  alignItems="start"
+                  justifyContent="space-between"
+                >
+                  <s-stack direction="block" gap="small-200">
+                    <s-stack
+                      direction="inline"
+                      gap="small-200"
+                      alignItems="center"
+                    >
+                      <s-text type="strong">{issue.title}</s-text>
+                      <s-badge
+                        tone={
+                          issue.severity === "critical" ? "critical" : "warning"
+                        }
+                      >
+                        {issue.severity === "critical"
+                          ? "Critical"
+                          : "Recommended"}
+                      </s-badge>
+                    </s-stack>
+                    <s-text color="subdued">{issue.why}</s-text>
+                    <s-text>
+                      <s-text type="strong">How to fix: </s-text>
+                      {issue.howToFix}
+                    </s-text>
+                  </s-stack>
+                  {issue.key === "schema-embed" ? (
+                    <s-button
+                      variant="primary"
+                      href={activateSchemaEmbedUrl(apiKey)}
+                    >
+                      Turn on
+                    </s-button>
+                  ) : null}
                 </s-stack>
-                <s-paragraph>{issue.why}</s-paragraph>
-                <s-paragraph>
-                  <s-text type="strong">How to fix: </s-text>
-                  {issue.howToFix}
-                </s-paragraph>
-                {issue.key === "schema-embed" ? (
-                  <s-link href={activateSchemaEmbedUrl(apiKey)}>Turn on structured data</s-link>
-                ) : null}
               </s-stack>
             ))}
           </s-stack>
@@ -44,28 +90,53 @@ export default function Fixes() {
 
       <s-section heading="Product data">
         {productIssues.length === 0 ? (
-          <s-paragraph>
-            {productCount ? "All products pass every check." : "No products scanned yet."}
-          </s-paragraph>
+          <s-text color="subdued">
+            {productCount
+              ? "All products pass every check."
+              : "No products scanned yet."}
+          </s-text>
         ) : (
           <s-table>
             <s-table-header-row>
               <s-table-header>Issue</s-table-header>
-              <s-table-header format="numeric">Products</s-table-header>
+              <s-table-header>Products passing</s-table-header>
               <s-table-header format="numeric">Score impact</s-table-header>
             </s-table-header-row>
             <s-table-body>
-              {productIssues.map((issue) => (
-                <s-table-row key={issue.key}>
-                  <s-table-cell>
-                    <s-link href={`/app/fixes/${issue.key}`}>{issue.title}</s-link>
-                  </s-table-cell>
-                  <s-table-cell>
-                    {issue.count.toLocaleString()} of {productCount.toLocaleString()}
-                  </s-table-cell>
-                  <s-table-cell>−{Math.max(1, Math.round(issue.impact))}</s-table-cell>
-                </s-table-row>
-              ))}
+              {productIssues.map((issue) => {
+                const passing = Math.max(0, productCount - issue.count);
+                return (
+                  <s-table-row key={issue.key}>
+                    <s-table-cell>
+                      <s-link href={`/app/fixes/${issue.key}`}>
+                        {issue.title}
+                      </s-link>
+                    </s-table-cell>
+                    <s-table-cell>
+                      <s-stack direction="block" gap="small-300">
+                        <s-progress
+                          value={passing}
+                          max={productCount || 1}
+                          tone={
+                            passing / (productCount || 1) >= 0.8
+                              ? "success"
+                              : "warning"
+                          }
+                          accessibilityLabel={`${issue.title}: products passing`}
+                        />
+                        <s-text color="subdued">
+                          {passing.toLocaleString()} of{" "}
+                          {productCount.toLocaleString()} ·{" "}
+                          {issue.count.toLocaleString()} to fix
+                        </s-text>
+                      </s-stack>
+                    </s-table-cell>
+                    <s-table-cell>
+                      −{Math.max(1, Math.round(issue.impact))} pts
+                    </s-table-cell>
+                  </s-table-row>
+                );
+              })}
             </s-table-body>
           </s-table>
         )}
