@@ -3,7 +3,7 @@
 # Careful: config:link can rewrite this file. After running it, check that
 # scopes, api_version and webhooks below are unchanged.
 client_id = "7d77f7d196bee1d2d28f50d15aa0a8a4"
-name = "Gemi: SEO AEO ChatGPT Claude"
+name = "Gemi: ChatGPT Claude SEO AEO"
 embedded = true
 application_url = "https://shopify.dev/apps/default-app-home"
 
