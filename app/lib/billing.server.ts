@@ -12,11 +12,42 @@ type AdminContext = Awaited<ReturnType<typeof authenticate.admin>>;
 // webhook clears the cache whenever the subscription changes.
 const PLAN_CACHE_MS = 10 * 60 * 1000;
 
+// Development stores (including the ones Shopify's App Store reviewers use)
+// can't pay real charges, so they always get test charges, even in
+// production. Remembered per store for a day.
+const devStoreCache = new Map<string, { value: boolean; at: number }>();
+const DEV_STORE_CACHE_MS = 24 * 3600 * 1000;
+
+/** Whether this store's charges should be test charges. */
+export async function chargesAreTest({
+  admin,
+  session,
+}: AdminContext): Promise<boolean> {
+  if (isBillingTest) return true;
+  const cached = devStoreCache.get(session.shop);
+  if (cached && Date.now() - cached.at < DEV_STORE_CACHE_MS)
+    return cached.value;
+  try {
+    const response = await admin.graphql(`#graphql
+      query GemiShopPlan { shop { plan { partnerDevelopment } } }`);
+    const body = (await response.json()) as {
+      data?: { shop?: { plan?: { partnerDevelopment?: boolean } } };
+    };
+    const value = Boolean(body.data?.shop?.plan?.partnerDevelopment);
+    devStoreCache.set(session.shop, { value, at: Date.now() });
+    return value;
+  } catch (error) {
+    console.error("Could not read the store plan; using real charges:", error);
+    return false;
+  }
+}
+
 /** The store's active Gemi plan, or null if it has none. */
 export async function getActivePlan(
-  { billing, session }: AdminContext,
+  context: AdminContext,
   { fresh = false } = {},
 ): Promise<PlanName | null> {
+  const { billing, session } = context;
   const bypass = billingBypassPlan();
   if (bypass) {
     // Dev only (see billing-bypass.ts). Saved so the worker uses the same limits.
@@ -42,7 +73,7 @@ export async function getActivePlan(
 
   const { hasActivePayment, appSubscriptions } = await billing.check({
     plans: PLAN_NAMES,
-    isTest: isBillingTest,
+    isTest: await chargesAreTest(context),
   });
   const subscription = hasActivePayment ? appSubscriptions[0] : undefined;
   const plan =

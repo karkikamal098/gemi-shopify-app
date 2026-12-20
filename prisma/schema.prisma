@@ -211,3 +211,38 @@ model VisibilityResult {
   @@index([shop, promptId, engine, ranAt])
   @@index([shop, ranAt])
 }
+
+// AI product fixes: a draft written by AI for one field of one product. Nothing
+// changes in the store until the merchant applies it.
+model ProductFix {
+  id           String    @id @default(cuid())
+  shop         String
+  productGid   String
+  productTitle String
+  checkKey     String // readiness check this fixes, e.g. "short-description"
+  field        String // DESCRIPTION | SEO_TITLE | SEO_DESCRIPTION | ALT_TEXT
+  mediaGid     String? // for ALT_TEXT: gid://shopify/MediaImage/123
+  imageUrl     String?
+  currentValue String?
+  suggestion   String
+  status       String // PENDING | APPLIED | DISMISSED | FAILED
+  error        String?
+  model        String? // AI model that wrote it
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  appliedAt    DateTime?
+
+  @@index([shop, status, checkKey])
+  @@index([shop, productGid])
+}
+
+// One row per AI draft job (one product), counted against the monthly allowance.
+model FixDraftUsage {
+  id         String   @id @default(cuid())
+  shop       String
+  productGid String
+  checkKey   String
+  createdAt  DateTime @default(now())
+
+  @@index([shop, createdAt])
+}

@@ -1,3 +1,11 @@
 .cache
+.git
+.github
+.env
+.env.*
+!.env.example
 build
 node_modules
+extensions/*/node_modules
+extensions/*/dist
+*.log

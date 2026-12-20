@@ -35,7 +35,11 @@ export class EngineError extends Error {
   }
 }
 
-async function postJson(url: string, headers: Record<string, string>, body: unknown) {
+export async function postJson(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+) {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
@@ -48,13 +52,18 @@ async function postJson(url: string, headers: Record<string, string>, body: unkn
     throw new EngineError(
       `HTTP ${response.status}: ${detail}`,
       response.status,
-      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined,
+      Number.isFinite(retryAfter) && retryAfter > 0
+        ? retryAfter * 1000
+        : undefined,
     );
   }
   return response.json();
 }
 
-export async function askEngine(key: EngineKey, prompt: string): Promise<EngineAnswer> {
+export async function askEngine(
+  key: EngineKey,
+  prompt: string,
+): Promise<EngineAnswer> {
   const engine = ENGINES.find((e) => e.key === key);
   if (!engine) throw new Error(`Unknown engine ${key}`);
   const apiKey = process.env[engine.apiKeyEnv];
@@ -64,7 +73,11 @@ export async function askEngine(key: EngineKey, prompt: string): Promise<EngineA
   switch (key) {
     case "chatgpt":
       return parseOpenai(
-        await postJson("https://api.openai.com/v1/responses", { Authorization: `Bearer ${apiKey}` }, openaiRequest(model, prompt)),
+        await postJson(
+          "https://api.openai.com/v1/responses",
+          { Authorization: `Bearer ${apiKey}` },
+          openaiRequest(model, prompt),
+        ),
       );
     case "gemini":
       return parseGemini(
@@ -76,7 +89,11 @@ export async function askEngine(key: EngineKey, prompt: string): Promise<EngineA
       );
     case "perplexity":
       return parsePerplexity(
-        await postJson("https://api.perplexity.ai/chat/completions", { Authorization: `Bearer ${apiKey}` }, perplexityRequest(model, prompt)),
+        await postJson(
+          "https://api.perplexity.ai/chat/completions",
+          { Authorization: `Bearer ${apiKey}` },
+          perplexityRequest(model, prompt),
+        ),
       );
     case "claude":
       return parseAnthropic(

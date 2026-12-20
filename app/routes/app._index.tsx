@@ -21,6 +21,8 @@ import { getReadiness } from "../lib/readiness/score.server";
 import { trafficSummary } from "../lib/ai-traffic.server";
 import { AI_SOURCES, isAiSource } from "../lib/ai-sources";
 import { activateSchemaEmbedUrl } from "../lib/admin-links";
+import { fieldForCheck } from "../lib/fixes/fixes";
+import { aiDraftsAvailable } from "../lib/ai/text.server";
 
 // Home page: AI Readiness score, setup status and the top fixes.
 // Everything comes from Gemi's own database (no live Shopify calls), so the
@@ -61,6 +63,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
+    aiAvailable: aiDraftsAvailable(),
     plan,
     readiness,
     sync: sync
@@ -169,6 +172,7 @@ export default function Index() {
   const data = useLoaderData<typeof loader>();
   const {
     apiKey,
+    aiAvailable,
     plan,
     readiness,
     sync,
@@ -350,7 +354,13 @@ export default function Index() {
                     alignItems="center"
                   >
                     <s-text type="strong">
-                      <span style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1.15 }}>
+                      <span
+                        style={{
+                          fontSize: "1.75rem",
+                          fontWeight: 650,
+                          lineHeight: 1.15,
+                        }}
+                      >
                         {readiness.score}
                       </span>
                     </s-text>
@@ -429,7 +439,9 @@ export default function Index() {
                       >
                         {fix.key === "schema-embed"
                           ? "Turn on"
-                          : "View products"}
+                          : aiAvailable && fieldForCheck(fix.key)
+                            ? "Fix with AI"
+                            : "View products"}
                       </s-button>
                     ) : null}
                   </s-stack>
@@ -523,7 +535,11 @@ function Stat({ label, value }: { label: string; value: string }) {
       <s-stack direction="block" gap="small-200">
         <s-text color="subdued">{label}</s-text>
         <s-text type="strong">
-          <span style={{ fontSize: "1.5rem", fontWeight: 650, lineHeight: 1.2 }}>{value}</span>
+          <span
+            style={{ fontSize: "1.5rem", fontWeight: 650, lineHeight: 1.2 }}
+          >
+            {value}
+          </span>
         </s-text>
       </s-stack>
     </s-box>

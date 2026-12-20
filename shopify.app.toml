@@ -13,10 +13,12 @@ application_url = "https://shopify.dev/apps/default-app-home"
 # (read only; Gemi never edits theme files). write_app_proxy: serve the
 # IndexNow key file at /apps/gemi on the store's domain. write_pixels +
 # read_customer_events: the AI traffic pixel (visits and order totals from AI
-# assistants; no customer data is stored).
-# Add write_products only when the fix engine ships; read_orders (protected
-# customer data, needs approval) only when revenue attribution ships.
-scopes = "read_products,read_themes,write_app_proxy,write_pixels,read_customer_events"
+# assistants; no customer data is stored). write_products: apply AI product
+# fixes (description, page title, meta description) the merchant approved.
+# write_files: apply approved image alt text (fileUpdate). Add read_orders
+# (protected customer data, needs approval) only if revenue attribution
+# moves from the pixel to orders.
+scopes = "read_products,write_products,write_files,read_themes,write_app_proxy,write_pixels,read_customer_events"
 
 [app_proxy]
 # https://<store>/apps/gemi/... is forwarded to /proxy/... on the app server.

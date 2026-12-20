@@ -21,7 +21,12 @@ import {
 } from "../app/lib/catalog/sync.server";
 import { runStoreCheck } from "../app/lib/readiness/store-check.server";
 import { flushIndexNow } from "../app/lib/indexnow.server";
-import { VISIBILITY_QUEUE, runPrompt, scheduleShop } from "../app/lib/visibility/visibility.server";
+import {
+  VISIBILITY_QUEUE,
+  runPrompt,
+  scheduleShop,
+} from "../app/lib/visibility/visibility.server";
+import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
 
 // Jobs from many stores share this pool. Shopify's rate limit is per store, so
 // running several stores in parallel is safe; one store's big job only ever
@@ -41,9 +46,13 @@ async function handle(job: Job) {
     case "reconcileShop":
       return reconcileShop(job.data.shop);
     case "storeCheck":
-      return (await isShopActive(job.data.shop)) ? runStoreCheck(job.data.shop) : null;
+      return (await isShopActive(job.data.shop))
+        ? runStoreCheck(job.data.shop)
+        : null;
     case "indexNowFlush":
-      return (await isShopActive(job.data.shop)) ? flushIndexNow(job.data.shop) : null;
+      return (await isShopActive(job.data.shop))
+        ? flushIndexNow(job.data.shop)
+        : null;
     case "reconcileAll": {
       // Spread stores over 2 hours so they don't all hit Shopify and the
       // database at the same moment.
@@ -97,25 +106,61 @@ async function main() {
   // inside the AI providers' per-minute limits (checklist item 37).
   const visibilityWorker = new Worker(
     VISIBILITY_QUEUE,
-    async (job: Job) => runPrompt(job.data.shop, job.data.promptId, job.data.engine),
+    async (job: Job) =>
+      runPrompt(job.data.shop, job.data.promptId, job.data.engine),
     {
       connection: redisConnection(),
       concurrency: Number(process.env.VISIBILITY_CONCURRENCY || 3),
-      limiter: { max: Number(process.env.VISIBILITY_RATE_PER_MINUTE || 30), duration: 60_000 },
+      limiter: {
+        max: Number(process.env.VISIBILITY_RATE_PER_MINUTE || 30),
+        duration: 60_000,
+      },
     },
   );
+  // AI product fix drafts: also rate limited, separately from visibility.
+  const fixWorker = new Worker(
+    FIX_QUEUE,
+    async (job: Job) =>
+      draftFix(job.data, job.attemptsMade + 1 >= (job.opts.attempts ?? 1)),
+    {
+      connection: redisConnection(),
+      concurrency: Number(process.env.AI_FIX_CONCURRENCY || 3),
+      limiter: {
+        max: Number(process.env.AI_FIX_RATE_PER_MINUTE || 30),
+        duration: 60_000,
+      },
+    },
+  );
+  fixWorker.on("failed", (job, error) => {
+    console.error(
+      `[worker] AI fix draft failed (attempt ${job?.attemptsMade}):`,
+      error.message,
+    );
+  });
   visibilityWorker.on("failed", (job, error) => {
-    console.error(`[worker] visibility ${job?.data?.engine} failed (attempt ${job?.attemptsMade}):`, error.message);
+    console.error(
+      `[worker] visibility ${job?.data?.engine} failed (attempt ${job?.attemptsMade}):`,
+      error.message,
+    );
   });
   worker.on("failed", (job, error) => {
-    console.error(`[worker] ${job?.name} failed (attempt ${job?.attemptsMade}):`, error.message);
+    console.error(
+      `[worker] ${job?.name} failed (attempt ${job?.attemptsMade}):`,
+      error.message,
+    );
   });
-  worker.on("error", (error) => console.error("[worker] error:", error.message));
+  worker.on("error", (error) =>
+    console.error("[worker] error:", error.message),
+  );
   console.log(`[worker] started, concurrency ${CONCURRENCY}`);
 
   const shutdown = async () => {
     console.log("[worker] shutting down");
-    await Promise.all([worker.close(), visibilityWorker.close()]);
+    await Promise.all([
+      worker.close(),
+      visibilityWorker.close(),
+      fixWorker.close(),
+    ]);
     process.exit(0);
   };
   process.on("SIGTERM", shutdown);

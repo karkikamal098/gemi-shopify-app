@@ -8,9 +8,7 @@ import { clearIndexNowQueue } from "./indexnow.server";
 // away and writes an audit row (no personal data) as proof.
 
 export type ComplianceTopic =
-  | "customers/data_request"
-  | "customers/redact"
-  | "shop/redact";
+  "customers/data_request" | "customers/redact" | "shop/redact";
 
 async function logCompleted(
   topic: ComplianceTopic,
@@ -73,7 +71,10 @@ export async function handleCustomerRedact(
  * The TrialLedger row is kept on purpose: it holds only a salted hash and a
  * date, and stops a reinstall from getting a second free trial.
  */
-export async function handleShopRedact(shop: string, webhookId: string | undefined) {
+export async function handleShopRedact(
+  shop: string,
+  webhookId: string | undefined,
+) {
   await db.$transaction([
     db.session.deleteMany({ where: { shop } }),
     db.webhookReceipt.deleteMany({ where: { shop } }),
@@ -83,6 +84,8 @@ export async function handleShopRedact(shop: string, webhookId: string | undefin
     db.aiTraffic.deleteMany({ where: { shop } }),
     db.visibilityResult.deleteMany({ where: { shop } }),
     db.trackedPrompt.deleteMany({ where: { shop } }),
+    db.productFix.deleteMany({ where: { shop } }),
+    db.fixDraftUsage.deleteMany({ where: { shop } }),
     db.shop.deleteMany({ where: { shop } }),
     // Add every new per-shop table here as Gemi grows.
   ]);

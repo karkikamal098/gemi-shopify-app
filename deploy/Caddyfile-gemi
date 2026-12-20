@@ -1,0 +1,11 @@
+# Gemi site for the host's Caddy (if Caddy serves DrapX instead of nginx).
+# Add this block to /etc/caddy/Caddyfile, replace the domain, then:
+#   sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# Caddy gets and renews the HTTPS certificate by itself.
+gemi.example.com {
+	encode gzip
+	request_body {
+		max_size 10MB
+	}
+	reverse_proxy 127.0.0.1:3100
+}

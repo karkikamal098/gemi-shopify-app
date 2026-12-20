@@ -1,9 +1,65 @@
-# Production stack for a single VPS (e.g. Hetzner).
-#   docker compose up -d --build
-# Caddy serves HTTPS on your domain and forwards to the app.
+# Gemi production stack for the Hetzner VPS it shares with DrapX.
+#   Folder on the server: /opt/gemi      Deploy: ./scripts/deploy.sh
+#
+# Gemi does NOT run its own web server on ports 80/443 (DrapX's host web server
+# already holds them). The app listens only on 127.0.0.1:3100 and the host web
+# server sends the Gemi domain there (see deploy/nginx-gemi.conf or
+# deploy/Caddyfile-gemi). All names are prefixed gemi- so nothing collides
+# with DrapX's containers or volumes.
+name: gemi
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gemi-db
+    environment:
+      POSTGRES_USER: gemi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: gemi
+    # Small memory settings: the 4 GB server also runs DrapX.
+    command: >
+      postgres
+      -c shared_buffers=128MB
+      -c effective_cache_size=384MB
+      -c work_mem=8MB
+      -c maintenance_work_mem=64MB
+      -c max_connections=40
+    volumes:
+      - /opt/gemi-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gemi -d gemi"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: gemi-redis
+    # noeviction: BullMQ must error loudly rather than silently lose jobs.
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 128mb
+      --maxmemory-policy noeviction
+    volumes:
+      - /opt/gemi-redis:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   app:
     build: .
+    image: gemi-app
+    container_name: gemi-app
+    # Only reachable from the server itself; the host web server proxies to it.
+    ports:
+      - "127.0.0.1:3100:3000"
     env_file: .env
     environment:
       NODE_ENV: production
@@ -13,18 +69,22 @@ services:
       postgres:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
+    mem_limit: 768m
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:3000/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 60s
 
-  # Background jobs: catalog sync, webhooks processing, nightly reconcile.
+  # Background jobs: catalog sync, store checks, IndexNow, AI visibility and
+  # AI product fix drafts.
   worker:
-    build: .
-    command: ["npx", "tsx", "worker/index.ts"]
+    image: gemi-app
+    container_name: gemi-worker
+    command: ["npm", "run", "worker"]
     env_file: .env
     environment:
       NODE_ENV: production
@@ -34,44 +94,6 @@ services:
       app:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
-
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: gemi
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: gemi
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gemi"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  redis:
-    image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes"]
-    volumes:
-      - redisdata:/data
-    restart: unless-stopped
-
-  caddy:
-    image: caddy:2-alpine
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddydata:/data
-    depends_on:
-      - app
-    restart: unless-stopped
-
-volumes:
-  pgdata:
-  redisdata:
-  caddydata:
+    mem_limit: 512m

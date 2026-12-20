@@ -5,19 +5,34 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import { getReadiness } from "../lib/readiness/score.server";
 import { activateSchemaEmbedUrl } from "../lib/admin-links";
+import { fieldForCheck } from "../lib/fixes/fixes";
+import { pendingFixCounts } from "../lib/fixes/fixes.server";
+import { aiDraftsAvailable } from "../lib/ai/text.server";
 
 // All fixes, worst first: store setup issues, then product data issues.
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { session } = await authenticate.admin(request);
+  const [readiness, pendingDrafts] = await Promise.all([
+    getReadiness(session.shop),
+    pendingFixCounts(session.shop),
+  ]);
   return {
-    ...(await getReadiness(session.shop)),
+    ...readiness,
+    pendingDrafts,
+    aiAvailable: aiDraftsAvailable(),
     apiKey: process.env.SHOPIFY_API_KEY || "",
   };
 };
 
 export default function Fixes() {
-  const { storeIssues, productIssues, productCount, apiKey } =
-    useLoaderData<typeof loader>();
+  const {
+    storeIssues,
+    productIssues,
+    productCount,
+    apiKey,
+    pendingDrafts,
+    aiAvailable,
+  } = useLoaderData<typeof loader>();
 
   const openFixes = storeIssues.length + productIssues.length;
 
@@ -108,9 +123,28 @@ export default function Fixes() {
                 return (
                   <s-table-row key={issue.key}>
                     <s-table-cell>
-                      <s-link href={`/app/fixes/${issue.key}`}>
-                        {issue.title}
-                      </s-link>
+                      <s-stack
+                        direction="inline"
+                        gap="small-200"
+                        alignItems="center"
+                      >
+                        <s-link href={`/app/fixes/${issue.key}`}>
+                          {issue.title}
+                        </s-link>
+                        {pendingDrafts[issue.key] ? (
+                          <s-badge tone="caution">
+                            {pendingDrafts[issue.key]}{" "}
+                            {pendingDrafts[issue.key] === 1
+                              ? "draft"
+                              : "drafts"}{" "}
+                            to review
+                          </s-badge>
+                        ) : aiAvailable && fieldForCheck(issue.key) ? (
+                          <s-badge tone="info" icon="wand">
+                            AI can help
+                          </s-badge>
+                        ) : null}
+                      </s-stack>
                     </s-table-cell>
                     <s-table-cell>
                       <s-stack direction="block" gap="small-300">

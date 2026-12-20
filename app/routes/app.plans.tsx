@@ -12,7 +12,7 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { authenticate, isBillingTest } from "../shopify.server";
-import { getActivePlan } from "../lib/billing.server";
+import { getActivePlan, chargesAreTest } from "../lib/billing.server";
 import { describeBillingError } from "../lib/billing-error";
 import { getRemainingTrialDays } from "../lib/trial.server";
 import { PLANS, TRIAL_DAYS, isPlanName } from "../lib/plans";
@@ -28,7 +28,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { billing, session } = await authenticate.admin(request);
+  const context = await authenticate.admin(request);
+  const { billing, session } = context;
   const formData = await request.formData();
   const plan = formData.get("plan");
   if (!isPlanName(plan)) {
@@ -46,7 +47,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   try {
     // Sends the merchant to Shopify's own approval page. Shopify handles
     // upgrades and downgrades by replacing the current subscription.
-    await billing.request({ plan, isTest: isBillingTest, trialDays });
+    await billing.request({
+      plan,
+      isTest: await chargesAreTest(context),
+      trialDays,
+    });
   } catch (error) {
     // The redirect to Shopify's approval page is thrown as a Response.
     if (error instanceof Response) throw error;
@@ -146,7 +151,13 @@ export default function Plans() {
 
                   <s-stack direction="inline" gap="small-300" alignItems="end">
                     <s-text type="strong">
-                      <span style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1.15 }}>
+                      <span
+                        style={{
+                          fontSize: "1.75rem",
+                          fontWeight: 650,
+                          lineHeight: 1.15,
+                        }}
+                      >
                         ${plan.priceUsd}
                       </span>
                     </s-text>

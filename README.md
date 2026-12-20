@@ -15,7 +15,7 @@ Built on Shopify's official React Router app template.
 - Plan cache with `app_subscriptions/update` webhook (keeps pages fast)
 - Mandatory privacy webhooks: `customers/data_request`, `customers/redact`, `shop/redact`
 - Duplicate-webhook protection (`X-Shopify-Webhook-Id`)
-- Postgres, Docker Compose and Caddy (HTTPS) for a single VPS
+- Postgres and Docker Compose for a single VPS shared with DrapX (see DEPLOY.md)
 - `/healthz` health check
 
 **Step 2: Catalog sync**
@@ -63,6 +63,15 @@ Built on Shopify's official React Router app template.
 - Daily totals only: no customer data, IPs or order details stored; each order counted once
 - Runs only with the shopper's analytics consent; activated automatically on install
 
+**AI product fixes**
+
+- On the Fixes page for short descriptions, missing page titles, missing meta descriptions and missing image alt text: "Draft with AI" per product or for a whole page of products
+- Drafts are written in the worker from each product's own details (no invented facts) through a rate-limited queue, using whichever AI key is set (`AI_FIX_PROVIDER` picks one)
+- Merchant reviews and edits every draft (descriptions as plain text), then Apply, Apply all or Dismiss; nothing changes in the store before that
+- Descriptions are cleaned to simple formatting tags only; the product is re-synced after applying so the score updates at once
+- Monthly allowance per plan: trial 20, Starter 100, Growth 500, Pro 2,000 products
+- Needs `write_products` and `write_files` (alt text through `fileUpdate`)
+
 **Plans page** marks features that aren't built yet as "Coming soon" (keep the App Store listing in line with it).
 
 ## Requirements
@@ -97,20 +106,9 @@ npm run lint
 
 ## Deploying to a VPS (Hetzner)
 
-1. Point a domain's DNS A record at the server (for example `gemi.yourdomain.com`).
-2. On the server, install Docker, clone this repo, and create `.env` from `.env.example`
-   with the production values. Set `BILLING_TEST=false` only when you are ready for real charges.
-3. Put your domain in `Caddyfile`.
-4. Start everything:
-   ```bash
-   docker compose up -d --build
-   ```
-   Migrations run automatically when the app container starts. The `worker`
-   service runs background jobs.
-5. Push the app config (URLs, scopes, webhooks) to Shopify:
-   ```bash
-   npm run deploy
-   ```
+See [DEPLOY.md](DEPLOY.md). Gemi shares the server with DrapX: its own
+containers, data folders and port (`127.0.0.1:3100`), behind the web server
+that already serves DrapX.
 
 ## Shopify rules this code follows
 
