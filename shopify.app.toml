@@ -38,10 +38,9 @@ api_version = "2026-10"
   topics = [ "app/scopes_update" ]
   uri = "/webhooks/app/scopes_update"
 
-  # Handled by: /app/routes/webhooks.app_subscriptions.update.tsx
-  [[webhooks.subscriptions]]
-  topics = [ "app_subscriptions/update" ]
-  uri = "/webhooks/app_subscriptions/update"
+  # app_subscriptions/update is NOT listed here: Shopify CLI rejects a relative
+  # uri for that topic. The app registers it in code at install time instead
+  # (see `webhooks` in app/shopify.server.ts).
 
   # Catalog sync. include_fields keeps payloads small: the worker reads the
   # full product from the API anyway (after a short delay that merges bursts).

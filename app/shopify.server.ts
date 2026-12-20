@@ -3,6 +3,7 @@ import {
   ApiVersion,
   AppDistribution,
   BillingInterval,
+  DeliveryMethod,
   shopifyApp,
 } from "@shopify/shopify-app-react-router/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
@@ -52,12 +53,26 @@ const shopify = shopifyApp({
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
   billing,
+  // Registered per store at install (not in shopify.app.toml, where the CLI
+  // rejects a relative uri for this topic). Keeps the plan cache fresh when a
+  // subscription changes; the 10-minute cache expiry is the fallback.
+  webhooks: {
+    APP_SUBSCRIPTIONS_UPDATE: {
+      deliveryMethod: DeliveryMethod.Http,
+      callbackUrl: "/webhooks/app_subscriptions/update",
+    },
+  },
   future: {
     expiringOfflineAccessTokens: true,
   },
   hooks: {
     // Runs after every successful install or reinstall (OAuth).
     afterAuth: async ({ session, admin }) => {
+      try {
+        await shopify.registerWebhooks({ session });
+      } catch (error) {
+        console.error("Could not register webhooks:", error);
+      }
       await prisma.shop.upsert({
         where: { shop: session.shop },
         create: { shop: session.shop },
