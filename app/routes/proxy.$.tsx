@@ -13,12 +13,21 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
 
   const match = path.match(/^indexnow\/([a-f0-9]{8,128})\.txt$/);
   if (shop && match) {
-    const row = await db.shop.findUnique({ where: { shop }, select: { indexNowKey: true } });
+    const row = await db.shop.findUnique({
+      where: { shop },
+      select: { indexNowKey: true },
+    });
     if (row?.indexNowKey && row.indexNowKey === match[1]) {
       return new Response(row.indexNowKey, {
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+        },
       });
     }
   }
-  return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain" } });
+  return new Response("Not found", {
+    status: 404,
+    headers: { "Content-Type": "text/plain" },
+  });
 };

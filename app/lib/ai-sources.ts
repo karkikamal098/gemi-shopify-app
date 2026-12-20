@@ -14,5 +14,8 @@ export const AI_SOURCES = {
 export type AiSourceKey = keyof typeof AI_SOURCES;
 
 export function isAiSource(value: unknown): value is AiSourceKey {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(AI_SOURCES, value);
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(AI_SOURCES, value)
+  );
 }

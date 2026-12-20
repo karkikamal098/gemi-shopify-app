@@ -13,7 +13,10 @@ export async function ensureWebPixel(admin: AdminClient, shop: string) {
   const settings = JSON.stringify(pixelSettings(shop));
 
   const created = await shopifyGraphql<{
-    webPixelCreate: { webPixel: { id: string } | null; userErrors: { code?: string; message: string }[] };
+    webPixelCreate: {
+      webPixel: { id: string } | null;
+      userErrors: { code?: string; message: string }[];
+    };
   }>(
     admin,
     `#graphql
@@ -34,7 +37,9 @@ export async function ensureWebPixel(admin: AdminClient, shop: string) {
       query GemiPixel { webPixel { id } }`,
   );
   if (!existing.webPixel) {
-    throw new Error(`Web pixel not created: ${created.webPixelCreate.userErrors.map((e) => e.message).join("; ")}`);
+    throw new Error(
+      `Web pixel not created: ${created.webPixelCreate.userErrors.map((e) => e.message).join("; ")}`,
+    );
   }
   const updated = await shopifyGraphql<{
     webPixelUpdate: { userErrors: { message: string }[] };
@@ -49,6 +54,8 @@ export async function ensureWebPixel(admin: AdminClient, shop: string) {
     { id: existing.webPixel.id, settings },
   );
   if (updated.webPixelUpdate.userErrors.length) {
-    throw new Error(`Web pixel update failed: ${updated.webPixelUpdate.userErrors.map((e) => e.message).join("; ")}`);
+    throw new Error(
+      `Web pixel update failed: ${updated.webPixelUpdate.userErrors.map((e) => e.message).join("; ")}`,
+    );
   }
 }

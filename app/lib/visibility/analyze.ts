@@ -23,7 +23,10 @@ function brandPattern(brand: Brand): RegExp | null {
   ];
   if (!terms.length) return null;
   // Whole words/phrases only, any case: "Acme" must not match "Acmeware".
-  return new RegExp(`(^|[^\\p{L}\\p{N}])(${terms.map(escape).join("|")})(?=$|[^\\p{L}\\p{N}])`, "iu");
+  return new RegExp(
+    `(^|[^\\p{L}\\p{N}])(${terms.map(escape).join("|")})(?=$|[^\\p{L}\\p{N}])`,
+    "iu",
+  );
 }
 
 const LIST_ITEM = /^\s*(?:\d+[.)]|[-*•])\s+(.*)$/;
@@ -39,7 +42,11 @@ export function itemName(item: string): string {
     .slice(0, 80);
 }
 
-export function analyzeAnswer(text: string, citations: string[], brand: Brand): Analysis {
+export function analyzeAnswer(
+  text: string,
+  citations: string[],
+  brand: Brand,
+): Analysis {
   const pattern = brandPattern(brand);
   const mentioned = Boolean(pattern && pattern.test(text));
 
@@ -55,11 +62,18 @@ export function analyzeAnswer(text: string, citations: string[], brand: Brand): 
     if (isOurs && position === null) position = index + 1;
     if (!isOurs) {
       const name = itemName(item);
-      if (name.length >= 2 && name.split(/\s+/).length <= 6 && !competitors.includes(name)) competitors.push(name);
+      if (
+        name.length >= 2 &&
+        name.split(/\s+/).length <= 6 &&
+        !competitors.includes(name)
+      )
+        competitors.push(name);
     }
   });
 
-  const domains = brand.domains.map((d) => d.replace(/^www\./, "").toLowerCase());
+  const domains = brand.domains.map((d) =>
+    d.replace(/^www\./, "").toLowerCase(),
+  );
   const cited = citations.some((url) => {
     try {
       const host = new URL(url).hostname.replace(/^www\./, "").toLowerCase();
@@ -71,9 +85,17 @@ export function analyzeAnswer(text: string, citations: string[], brand: Brand): 
 
   let excerpt: string | null = null;
   if (mentioned && pattern) {
-    const sentence = text.split(/(?<=[.!?])\s+|\n+/).find((s) => pattern.test(s));
+    const sentence = text
+      .split(/(?<=[.!?])\s+|\n+/)
+      .find((s) => pattern.test(s));
     excerpt = sentence ? sentence.trim().slice(0, 300) : null;
   }
 
-  return { mentioned, position, cited, competitors: competitors.slice(0, 10), excerpt };
+  return {
+    mentioned,
+    position,
+    cited,
+    competitors: competitors.slice(0, 10),
+    excerpt,
+  };
 }

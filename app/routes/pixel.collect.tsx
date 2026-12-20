@@ -14,10 +14,12 @@ const CORS = {
 export const loader = () => new Response(null, { status: 204, headers: CORS });
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (request.method === "OPTIONS")
+    return new Response(null, { status: 204, headers: CORS });
 
   const text = await request.text();
-  if (text.length > 4096) return new Response(null, { status: 413, headers: CORS });
+  if (text.length > 4096)
+    return new Response(null, { status: 413, headers: CORS });
 
   let body: unknown;
   try {

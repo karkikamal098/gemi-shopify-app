@@ -6,7 +6,8 @@ import { claimWebhook, releaseWebhook } from "./webhooks.server";
 import { enqueueProductChanged, enqueueProductDeleted } from "./queue.server";
 
 export async function handleProductWebhook({ request }: ActionFunctionArgs) {
-  const { shop, topic, webhookId, payload } = await authenticate.webhook(request);
+  const { shop, topic, webhookId, payload } =
+    await authenticate.webhook(request);
   if (!(await claimWebhook(webhookId, shop, topic))) return new Response();
 
   const productGid =

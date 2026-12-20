@@ -18,14 +18,16 @@ export const PRODUCT_CHECKS: ProductCheck[] = [
     weight: 20,
     title: "Product descriptions are too short",
     why: "AI assistants answer shoppers' questions from your description. Under 150 characters rarely says enough about materials, use or size.",
-    howToFix: "Write at least 2–3 sentences covering what it is, who it's for, materials and sizing.",
+    howToFix:
+      "Write at least 2–3 sentences covering what it is, who it's for, materials and sizing.",
   },
   {
     key: "no-category",
     weight: 15,
     title: "Products have no Shopify category",
     why: "Shopify Catalog, which feeds ChatGPT, Copilot and Google's AI Mode, uses the standard category to match products to questions.",
-    howToFix: "Open the product and choose a category under Product organization.",
+    howToFix:
+      "Open the product and choose a category under Product organization.",
   },
   {
     key: "no-images",
@@ -39,14 +41,16 @@ export const PRODUCT_CHECKS: ProductCheck[] = [
     weight: 10,
     title: "Images are missing alt text",
     why: "Alt text tells AI what an image shows (colour, style, use). Without it the image adds nothing to understanding the product.",
-    howToFix: "Add a short description to each image, e.g. 'Blue ceramic mug, 350 ml, matte glaze'.",
+    howToFix:
+      "Add a short description to each image, e.g. 'Blue ceramic mug, 350 ml, matte glaze'.",
   },
   {
     key: "no-seo-description",
     weight: 10,
     title: "Products have no meta description",
     why: "Search engines and AI crawlers read the meta description as a summary of the page.",
-    howToFix: "Fill in the meta description under Search engine listing (about 150 characters).",
+    howToFix:
+      "Fill in the meta description under Search engine listing (about 150 characters).",
   },
   {
     key: "no-brand",
@@ -95,7 +99,8 @@ export const PRODUCT_CHECKS: ProductCheck[] = [
     weight: 5,
     title: "Product titles are too short or too long",
     why: "Titles under 10 characters are vague; over 150 get cut off in AI answers.",
-    howToFix: "Use a descriptive title of 10–150 characters: brand, product, key detail.",
+    howToFix:
+      "Use a descriptive title of 10–150 characters: brand, product, key detail.",
   },
 ];
 
@@ -154,7 +159,8 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       severity: "critical",
       title: "Your online store is password protected",
       why: "No AI assistant or search engine can see a password-protected store, so nothing else here matters until it's open.",
-      howToFix: "Remove the password in Online Store › Preferences when you're ready to launch.",
+      howToFix:
+        "Remove the password in Online Store › Preferences when you're ready to launch.",
     });
   }
   if (check.blockedAiBots.length) {
@@ -164,7 +170,8 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       severity: "critical",
       title: "robots.txt blocks AI crawlers",
       why: `These AI crawlers can't read your store: ${check.blockedAiBots.join(", ")}.`,
-      howToFix: "Edit robots.txt.liquid in your theme (or remove the app that changed it) so these crawlers are allowed.",
+      howToFix:
+        "Edit robots.txt.liquid in your theme (or remove the app that changed it) so these crawlers are allowed.",
     });
   }
   if (check.schemaEmbedEnabled === false) {
@@ -174,7 +181,8 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       severity: "warning",
       title: "Gemi structured data is turned off",
       why: "Structured data (JSON-LD) gives AI exact prices, stock, brand and barcodes in a format it reads directly.",
-      howToFix: "Click 'Turn on structured data', then Save in the theme editor. It takes 10 seconds.",
+      howToFix:
+        "Click 'Turn on structured data', then Save in the theme editor. It takes 10 seconds.",
     });
   }
   if (check.llmsTxtReachable === false) {
@@ -184,7 +192,8 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       severity: "warning",
       title: "llms.txt can't be reached",
       why: "Shopify serves an llms.txt guide for AI agents at /llms.txt. It isn't loading on your store.",
-      howToFix: "Check whether a theme customization or another app replaced templates/llms.txt.liquid.",
+      howToFix:
+        "Check whether a theme customization or another app replaced templates/llms.txt.liquid.",
     });
   }
   if (check.agentsMdReachable === false) {
@@ -194,7 +203,8 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       severity: "warning",
       title: "agents.md can't be reached",
       why: "Shopify serves /agents.md to tell AI shopping agents how to search and buy from your store.",
-      howToFix: "Check whether a theme customization or another app changed it.",
+      howToFix:
+        "Check whether a theme customization or another app changed it.",
     });
   }
   return issues;
@@ -203,8 +213,12 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
 export const STORE_MAX_POINTS = 55; // sum of store weights above
 
 /** Overall 0–100 score. */
-export function overallScore(catalogScore: number | null, storeLostPoints: number): number {
-  const storeScore = (100 * (STORE_MAX_POINTS - storeLostPoints)) / STORE_MAX_POINTS;
+export function overallScore(
+  catalogScore: number | null,
+  storeLostPoints: number,
+): number {
+  const storeScore =
+    (100 * (STORE_MAX_POINTS - storeLostPoints)) / STORE_MAX_POINTS;
   if (catalogScore === null) return Math.round(storeScore);
   return Math.round(0.6 * catalogScore + 0.4 * storeScore);
 }

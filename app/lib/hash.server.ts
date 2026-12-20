@@ -10,5 +10,7 @@ export function hashShop(shop: string): string {
   if (!salt) {
     throw new Error("SHOP_HASH_SALT is not set. Add it to your environment.");
   }
-  return createHmac("sha256", salt).update(shop.trim().toLowerCase()).digest("hex");
+  return createHmac("sha256", salt)
+    .update(shop.trim().toLowerCase())
+    .digest("hex");
 }

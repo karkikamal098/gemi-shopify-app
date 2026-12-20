@@ -14,7 +14,10 @@ async function shopIsActive(shop: string): Promise<boolean> {
   const cacheKey = `gemi:active:${shop}`;
   const cached = await redis.get(cacheKey);
   if (cached !== null) return cached === "1";
-  const row = await db.shop.findUnique({ where: { shop }, select: { uninstalledAt: true } });
+  const row = await db.shop.findUnique({
+    where: { shop },
+    select: { uninstalledAt: true },
+  });
   const active = Boolean(row && !row.uninstalledAt);
   await redis.set(cacheKey, active ? "1" : "0", "EX", 600);
   return active;
@@ -29,18 +32,36 @@ async function underRateLimit(shop: string): Promise<boolean> {
 }
 
 /** True the first time an order is seen (kept 7 days; hashed, not stored raw). */
-async function firstTimeOrder(shop: string, orderRef: string): Promise<boolean> {
-  const hash = createHash("sha256").update(`${shop}:${orderRef}`).digest("hex").slice(0, 32);
-  const result = await redisConnection().set(`gemi:pixel:order:${hash}`, "1", "EX", 7 * 86400, "NX");
+async function firstTimeOrder(
+  shop: string,
+  orderRef: string,
+): Promise<boolean> {
+  const hash = createHash("sha256")
+    .update(`${shop}:${orderRef}`)
+    .digest("hex")
+    .slice(0, 32);
+  const result = await redisConnection().set(
+    `gemi:pixel:order:${hash}`,
+    "1",
+    "EX",
+    7 * 86400,
+    "NX",
+  );
   return result === "OK";
 }
 
 export type RecordResult = "recorded" | "ignored";
 
-export async function recordPixelEvent(event: PixelEvent): Promise<RecordResult> {
+export async function recordPixelEvent(
+  event: PixelEvent,
+): Promise<RecordResult> {
   if (!(await shopIsActive(event.shop))) return "ignored";
   if (!(await underRateLimit(event.shop))) return "ignored";
-  if (event.type === "order" && !(await firstTimeOrder(event.shop, event.orderRef))) return "ignored";
+  if (
+    event.type === "order" &&
+    !(await firstTimeOrder(event.shop, event.orderRef))
+  )
+    return "ignored";
 
   const day = new Date().toISOString().slice(0, 10); // UTC day
   const visits = event.type === "visit" ? 1 : 0;
@@ -78,8 +99,13 @@ export interface TrafficSummaryRow {
 }
 
 /** Totals per AI assistant for the last `days` days, busiest first. */
-export async function trafficSummary(shop: string, days = 30): Promise<TrafficSummaryRow[]> {
-  const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+export async function trafficSummary(
+  shop: string,
+  days = 30,
+): Promise<TrafficSummaryRow[]> {
+  const since = new Date(Date.now() - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const rows = (await db.$queryRawUnsafe(
     `SELECT "source", SUM("visits")::int AS visits, SUM("orders")::int AS orders,
             SUM("revenue")::float AS revenue, MAX("currency") AS currency
@@ -88,5 +114,10 @@ export async function trafficSummary(shop: string, days = 30): Promise<TrafficSu
     shop,
     since,
   )) as TrafficSummaryRow[];
-  return rows.map((r) => ({ ...r, visits: Number(r.visits), orders: Number(r.orders), revenue: Number(r.revenue) }));
+  return rows.map((r) => ({
+    ...r,
+    visits: Number(r.visits),
+    orders: Number(r.orders),
+    revenue: Number(r.revenue),
+  }));
 }

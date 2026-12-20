@@ -6,7 +6,8 @@ import { onBulkOperationFinished } from "../lib/catalog/sync.server";
 // Delivery isn't guaranteed, so the worker also polls; this just speeds it up.
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, payload } = await authenticate.webhook(request);
-  const gid = (payload as { admin_graphql_api_id?: string }).admin_graphql_api_id;
+  const gid = (payload as { admin_graphql_api_id?: string })
+    .admin_graphql_api_id;
   if (gid) await onBulkOperationFinished(shop, gid);
   return new Response();
 };

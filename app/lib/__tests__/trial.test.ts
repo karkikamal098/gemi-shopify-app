@@ -10,14 +10,20 @@ describe("remainingTrialDays", () => {
   });
 
   it("counts down from the first trial start", () => {
-    expect(remainingTrialDays(start, new Date(start.getTime() + 2 * day + 1000), 7)).toBe(5);
+    expect(
+      remainingTrialDays(start, new Date(start.getTime() + 2 * day + 1000), 7),
+    ).toBe(5);
   });
 
   it("never resets after reinstall: a used-up trial stays at zero", () => {
-    expect(remainingTrialDays(start, new Date(start.getTime() + 30 * day), 7)).toBe(0);
+    expect(
+      remainingTrialDays(start, new Date(start.getTime() + 30 * day), 7),
+    ).toBe(0);
   });
 
   it("treats a start date in the future (clock skew) as a full trial", () => {
-    expect(remainingTrialDays(new Date(start.getTime() + day), start, 7)).toBe(7);
+    expect(remainingTrialDays(new Date(start.getTime() + day), start, 7)).toBe(
+      7,
+    );
   });
 });

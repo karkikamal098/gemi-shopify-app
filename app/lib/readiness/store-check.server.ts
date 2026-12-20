@@ -6,9 +6,12 @@ import { blockedAiCrawlers } from "./robots";
 import { embedEnabledIn, themeHasProductSchema } from "./storefront";
 
 const FETCH_TIMEOUT_MS = 10_000;
-const USER_AGENT = "GemiBot/1.0 (+https://apps.shopify.com) store readiness check";
+const USER_AGENT =
+  "GemiBot/1.0 (+https://apps.shopify.com) store readiness check";
 
-async function fetchText(url: string): Promise<{ status: number; text: string } | null> {
+async function fetchText(
+  url: string,
+): Promise<{ status: number; text: string } | null> {
   try {
     const response = await fetch(url, {
       redirect: "follow",
@@ -90,8 +93,11 @@ export async function runStoreCheck(shop: string) {
       robotsReachable = robots.status === 200;
       if (robotsReachable) blockedAiBots = blockedAiCrawlers(robots.text);
     }
-    if (llms) llmsTxtReachable = llms.status === 200 && llms.text.trim().length > 0;
-    if (agents) agentsMdReachable = agents.status === 200 && agents.text.trim().length > 0;
+    if (llms)
+      llmsTxtReachable = llms.status === 200 && llms.text.trim().length > 0;
+    if (agents)
+      agentsMdReachable =
+        agents.status === 200 && agents.text.trim().length > 0;
 
     const sample = await db.product.findFirst({
       where: { shop, onlineStoreUrl: { not: null } },
@@ -99,14 +105,21 @@ export async function runStoreCheck(shop: string) {
     });
     if (sample?.onlineStoreUrl) {
       const page = await fetchText(sample.onlineStoreUrl);
-      if (page && page.status === 200) themeProductSchema = themeHasProductSchema(page.text);
+      if (page && page.status === 200)
+        themeProductSchema = themeHasProductSchema(page.text);
     }
 
-    const shopRow = await db.shop.findUnique({ where: { shop }, select: { indexNowKey: true } });
+    const shopRow = await db.shop.findUnique({
+      where: { shop },
+      select: { indexNowKey: true },
+    });
     if (shopRow?.indexNowKey) {
-      const keyFile = await fetchText(indexNowKeyUrl(new URL(primaryUrl).host, shopRow.indexNowKey));
+      const keyFile = await fetchText(
+        indexNowKeyUrl(new URL(primaryUrl).host, shopRow.indexNowKey),
+      );
       if (keyFile) {
-        indexNowKeyReachable = keyFile.status === 200 && keyFile.text.trim() === shopRow.indexNowKey;
+        indexNowKeyReachable =
+          keyFile.status === 200 && keyFile.text.trim() === shopRow.indexNowKey;
       }
     }
   }
@@ -125,7 +138,10 @@ export async function runStoreCheck(shop: string) {
     error: null,
   };
   // The store's name is what AI answers mention; used by visibility tracking.
-  await db.shop.updateMany({ where: { shop }, data: { brandNames: [data.shop.name] } });
+  await db.shop.updateMany({
+    where: { shop },
+    data: { brandNames: [data.shop.name] },
+  });
   await db.storeCheck.upsert({
     where: { shop },
     create: { shop, ...result },

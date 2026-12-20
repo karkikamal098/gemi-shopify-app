@@ -23,9 +23,12 @@ let queue: Queue | undefined;
 
 export function redisConnection(): IORedis {
   if (!connection) {
-    connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", {
-      maxRetriesPerRequest: null, // required by BullMQ
-    });
+    connection = new IORedis(
+      process.env.REDIS_URL || "redis://localhost:6379",
+      {
+        maxRetriesPerRequest: null, // required by BullMQ
+      },
+    );
   }
   return connection;
 }
@@ -93,12 +96,20 @@ export async function enqueueFullSync(shop: string, attempt = 1) {
   );
 }
 
-export async function enqueuePollBulk(shop: string, syncId: string, delayMs: number) {
+export async function enqueuePollBulk(
+  shop: string,
+  syncId: string,
+  delayMs: number,
+) {
   await addCatalogJob(
     "pollBulk",
     { shop, syncId },
     // A new id per poll so a delayed re-poll can be queued while this one runs.
-    { jobId: jobId("poll", syncId, String(Date.now())), delay: delayMs, removeOnComplete: true },
+    {
+      jobId: jobId("poll", syncId, String(Date.now())),
+      delay: delayMs,
+      removeOnComplete: true,
+    },
   );
 }
 
@@ -107,6 +118,11 @@ export async function enqueueStoreCheck(shop: string, delayMs = 0) {
   await addCatalogJob(
     "storeCheck",
     { shop },
-    { jobId: jobId("chk", shop), delay: delayMs, removeOnComplete: true, removeOnFail: true },
+    {
+      jobId: jobId("chk", shop),
+      delay: delayMs,
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
   );
 }

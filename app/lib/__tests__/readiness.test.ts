@@ -38,7 +38,13 @@ describe("readiness rules", () => {
   });
 
   it("unknown store results (null) count as passing", () => {
-    expect(storeIssues({ ...cleanStore, schemaEmbedEnabled: null, llmsTxtReachable: null })).toEqual([]);
+    expect(
+      storeIssues({
+        ...cleanStore,
+        schemaEmbedEnabled: null,
+        llmsTxtReachable: null,
+      }),
+    ).toEqual([]);
   });
 
   it("scores a perfect catalog at 100 and an empty store as store-only", () => {
@@ -52,6 +58,8 @@ describe("readiness rules", () => {
     // Half the products miss a 20-point check: average loses 10.
     expect(catalogScore({ "short-description": 5 }, 10)).toBe(90);
     // 60% catalog (90) + 40% store with the 10-point embed missing.
-    expect(overallScore(90, 10)).toBe(Math.round(0.6 * 90 + 0.4 * ((100 * 45) / 55)));
+    expect(overallScore(90, 10)).toBe(
+      Math.round(0.6 * 90 + 0.4 * ((100 * 45) / 55)),
+    );
   });
 });

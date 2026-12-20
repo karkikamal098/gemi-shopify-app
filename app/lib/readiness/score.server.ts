@@ -35,7 +35,8 @@ export interface Readiness {
  */
 export async function getReadiness(shop: string): Promise<Readiness> {
   const columns = PRODUCT_CHECKS.map(
-    (check, i) => `count(*) FILTER (WHERE ${FAILING_SQL[check.key]})::int AS c${i}`,
+    (check, i) =>
+      `count(*) FILTER (WHERE ${FAILING_SQL[check.key]})::int AS c${i}`,
   ).join(",\n  ");
   const rows = (await db.$queryRawUnsafe(
     `SELECT count(*)::int AS total,\n  ${columns}\nFROM "Product" WHERE "shop" = $1`,
@@ -64,7 +65,9 @@ export async function getReadiness(shop: string): Promise<Readiness> {
   const storeLost = sIssues.reduce((sum, issue) => sum + issue.weight, 0);
   const catScore = catalogScore(failures, productCount);
 
-  const productIssues: ProductIssue[] = PRODUCT_CHECKS.filter((c) => failures[c.key] > 0)
+  const productIssues: ProductIssue[] = PRODUCT_CHECKS.filter(
+    (c) => failures[c.key] > 0,
+  )
     .map((c) => ({
       key: c.key,
       title: c.title,
@@ -73,7 +76,9 @@ export async function getReadiness(shop: string): Promise<Readiness> {
       weight: c.weight,
       count: failures[c.key],
       // Catalog is 60% of the overall score.
-      impact: productCount ? (0.6 * c.weight * failures[c.key]) / productCount : 0,
+      impact: productCount
+        ? (0.6 * c.weight * failures[c.key]) / productCount
+        : 0,
     }))
     .sort((a, b) => b.impact - a.impact);
 

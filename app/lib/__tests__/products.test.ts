@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { groupBulkLines, toProductRecord, type RawProduct } from "../catalog/products";
+import {
+  groupBulkLines,
+  toProductRecord,
+  type RawProduct,
+} from "../catalog/products";
 
 const product = (id: number, extra: Partial<RawProduct> = {}): RawProduct => ({
   id: `gid://shopify/Product/${id}`,
@@ -26,11 +30,26 @@ describe("groupBulkLines", () => {
   it("attaches variants and media to the product above them", async () => {
     const lines = [
       JSON.stringify(product(1)),
-      JSON.stringify({ id: "gid://shopify/ProductVariant/11", sku: "A", availableForSale: true, __parentId: "gid://shopify/Product/1" }),
-      JSON.stringify({ id: "gid://shopify/MediaImage/12", mediaContentType: "IMAGE", alt: "", __parentId: "gid://shopify/Product/1" }),
+      JSON.stringify({
+        id: "gid://shopify/ProductVariant/11",
+        sku: "A",
+        availableForSale: true,
+        __parentId: "gid://shopify/Product/1",
+      }),
+      JSON.stringify({
+        id: "gid://shopify/MediaImage/12",
+        mediaContentType: "IMAGE",
+        alt: "",
+        __parentId: "gid://shopify/Product/1",
+      }),
       "",
       JSON.stringify(product(2)),
-      JSON.stringify({ id: "gid://shopify/ProductVariant/21", sku: null, availableForSale: false, __parentId: "gid://shopify/Product/2" }),
+      JSON.stringify({
+        id: "gid://shopify/ProductVariant/21",
+        sku: null,
+        availableForSale: false,
+        __parentId: "gid://shopify/Product/2",
+      }),
     ];
     const groups = await collect(groupBulkLines(lines));
     expect(groups).toHaveLength(2);
@@ -42,9 +61,14 @@ describe("groupBulkLines", () => {
   it("rejects a child that doesn't follow its parent", async () => {
     const lines = [
       JSON.stringify(product(1)),
-      JSON.stringify({ id: "gid://shopify/ProductVariant/99", __parentId: "gid://shopify/Product/2" }),
+      JSON.stringify({
+        id: "gid://shopify/ProductVariant/99",
+        __parentId: "gid://shopify/Product/2",
+      }),
     ];
-    await expect(collect(groupBulkLines(lines))).rejects.toThrow(/out of order/);
+    await expect(collect(groupBulkLines(lines))).rejects.toThrow(
+      /out of order/,
+    );
   });
 
   it("handles an empty file", async () => {
@@ -78,7 +102,10 @@ describe("toProductRecord", () => {
 
   it("prefers Shopify's exact counts over capped lists", () => {
     const record = toProductRecord({
-      product: product(1, { variantsCount: { count: 400 }, mediaCount: { count: 60 } }),
+      product: product(1, {
+        variantsCount: { count: 400 },
+        mediaCount: { count: 60 },
+      }),
       variants: [{ id: "v1" }],
       media: [],
     });
@@ -93,7 +120,11 @@ describe("toProductRecord", () => {
       variants: [],
       media: [],
     });
-    const c = toProductRecord({ product: product(1, { title: "New title" }), variants: [], media: [] });
+    const c = toProductRecord({
+      product: product(1, { title: "New title" }),
+      variants: [],
+      media: [],
+    });
     expect(a.fieldsHash).toBe(b.fieldsHash);
     expect(a.fieldsHash).not.toBe(c.fieldsHash);
   });

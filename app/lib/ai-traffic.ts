@@ -4,7 +4,14 @@ import { isAiSource, type AiSourceKey } from "./ai-sources";
 
 export type PixelEvent =
   | { type: "visit"; shop: string; source: AiSourceKey }
-  | { type: "order"; shop: string; source: AiSourceKey; amount: number; currency: string | null; orderRef: string };
+  | {
+      type: "order";
+      shop: string;
+      source: AiSourceKey;
+      amount: number;
+      currency: string | null;
+      orderRef: string;
+    };
 
 const SHOP_RE = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
 const MAX_ORDER_AMOUNT = 10_000_000;
@@ -19,11 +26,27 @@ export function parsePixelEvent(body: unknown): PixelEvent | null {
 
   if (b.type === "order") {
     const amount = Number(b.amount);
-    const orderRef = typeof b.orderRef === "string" ? b.orderRef.slice(0, 200) : "";
-    if (!Number.isFinite(amount) || amount < 0 || amount > MAX_ORDER_AMOUNT || !orderRef) return null;
+    const orderRef =
+      typeof b.orderRef === "string" ? b.orderRef.slice(0, 200) : "";
+    if (
+      !Number.isFinite(amount) ||
+      amount < 0 ||
+      amount > MAX_ORDER_AMOUNT ||
+      !orderRef
+    )
+      return null;
     const currency =
-      typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency) ? b.currency : null;
-    return { type: "order", shop, source: b.source, amount: Math.round(amount * 100) / 100, currency, orderRef };
+      typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency)
+        ? b.currency
+        : null;
+    return {
+      type: "order",
+      shop,
+      source: b.source,
+      amount: Math.round(amount * 100) / 100,
+      currency,
+      orderRef,
+    };
   }
   return null;
 }

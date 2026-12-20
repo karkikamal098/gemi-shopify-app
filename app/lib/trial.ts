@@ -14,7 +14,9 @@ export function remainingTrialDays(
   trialDays: number,
 ): number {
   if (!trialStartedAt) return trialDays;
-  const usedDays = Math.floor((now.getTime() - trialStartedAt.getTime()) / DAY_MS);
+  const usedDays = Math.floor(
+    (now.getTime() - trialStartedAt.getTime()) / DAY_MS,
+  );
   if (usedDays < 0) return trialDays; // clock skew: be generous, not punitive
   return Math.max(0, trialDays - usedDays);
 }

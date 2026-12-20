@@ -17,7 +17,10 @@ export interface QueryCost {
  * How long to wait before a query of `nextCost` points can run, given the
  * bucket state Shopify reported. 0 means run now.
  */
-export function waitMsForCost(status: ThrottleStatus, nextCost: number): number {
+export function waitMsForCost(
+  status: ThrottleStatus,
+  nextCost: number,
+): number {
   const missing = nextCost - status.currentlyAvailable;
   if (missing <= 0) return 0;
   const rate = status.restoreRate > 0 ? status.restoreRate : 50;

@@ -2,7 +2,12 @@ import { Queue } from "bullmq";
 
 import db from "../../db.server";
 import { redisConnection, jobId } from "../queue.server";
-import { PLAN_LIMITS, TRIAL_PROMPT_LIMIT, isPlanName, type PlanLimits } from "../plans";
+import {
+  PLAN_LIMITS,
+  TRIAL_PROMPT_LIMIT,
+  isPlanName,
+  type PlanLimits,
+} from "../plans";
 import { analyzeAnswer, type Brand } from "./analyze";
 import { ENGINES, type EngineKey } from "./engines";
 import { EngineError, askEngine, configuredEngines } from "./engines.server";
@@ -38,12 +43,23 @@ export interface ShopLimits extends PlanLimits {
 }
 
 export async function limitsFor(shop: string): Promise<ShopLimits | null> {
-  const row = await db.shop.findUnique({ where: { shop }, select: { plan: true, trialEndsAt: true } });
+  const row = await db.shop.findUnique({
+    where: { shop },
+    select: { plan: true, trialEndsAt: true },
+  });
   const plan: unknown = row?.plan;
   if (!row || !isPlanName(plan)) return null;
   const base = PLAN_LIMITS[plan];
-  const inTrial = Boolean(row.trialEndsAt && row.trialEndsAt.getTime() > Date.now());
-  return { ...base, prompts: inTrial ? Math.min(base.prompts, TRIAL_PROMPT_LIMIT) : base.prompts, inTrial };
+  const inTrial = Boolean(
+    row.trialEndsAt && row.trialEndsAt.getTime() > Date.now(),
+  );
+  return {
+    ...base,
+    prompts: inTrial
+      ? Math.min(base.prompts, TRIAL_PROMPT_LIMIT)
+      : base.prompts,
+    inTrial,
+  };
 }
 
 /** Engines this store's plan may use, among those with an API key set. */
@@ -59,10 +75,18 @@ export function enginesFor(limits: PlanLimits): EngineKey[] {
 
 export type AddPromptResult = { ok: true } | { ok: false; error: string };
 
-export async function addPrompt(shop: string, rawText: string): Promise<AddPromptResult> {
+export async function addPrompt(
+  shop: string,
+  rawText: string,
+): Promise<AddPromptResult> {
   const text = rawText.replace(/\s+/g, " ").trim();
-  if (text.length < MIN_PROMPT_LENGTH) return { ok: false, error: "Write a full question a shopper might ask." };
-  if (text.length > MAX_PROMPT_LENGTH) return { ok: false, error: `Keep it under ${MAX_PROMPT_LENGTH} characters.` };
+  if (text.length < MIN_PROMPT_LENGTH)
+    return { ok: false, error: "Write a full question a shopper might ask." };
+  if (text.length > MAX_PROMPT_LENGTH)
+    return {
+      ok: false,
+      error: `Keep it under ${MAX_PROMPT_LENGTH} characters.`,
+    };
 
   const limits = await limitsFor(shop);
   if (!limits) return { ok: false, error: "Choose a plan to track prompts." };
@@ -78,7 +102,8 @@ export async function addPrompt(shop: string, rawText: string): Promise<AddPromp
   const duplicate = await db.trackedPrompt.findFirst({
     where: { shop, active: true, text: { equals: text, mode: "insensitive" } },
   });
-  if (duplicate) return { ok: false, error: "You're already tracking that prompt." };
+  if (duplicate)
+    return { ok: false, error: "You're already tracking that prompt." };
 
   const prompt = await db.trackedPrompt.create({ data: { shop, text } });
   // First result right away, so the merchant sees something today.
@@ -102,14 +127,20 @@ export async function suggestPrompts(shop: string): Promise<string[]> {
     shop,
   )) as { label: string }[];
   const existing = new Set(
-    (await db.trackedPrompt.findMany({ where: { shop, active: true }, select: { text: true } })).map((p: { text: string }) =>
-      p.text.toLowerCase(),
-    ),
+    (
+      await db.trackedPrompt.findMany({
+        where: { shop, active: true },
+        select: { text: true },
+      })
+    ).map((p: { text: string }) => p.text.toLowerCase()),
   );
   const suggestions: string[] = [];
   for (const { label } of rows) {
     const thing = label.split(">").pop()!.trim().toLowerCase();
-    suggestions.push(`What are the best ${thing} to buy online?`, `Where can I buy a good ${thing}?`);
+    suggestions.push(
+      `What are the best ${thing} to buy online?`,
+      `Where can I buy a good ${thing}?`,
+    );
   }
   return suggestions.filter((s) => !existing.has(s.toLowerCase())).slice(0, 6);
 }
@@ -118,7 +149,12 @@ export async function suggestPrompts(shop: string): Promise<string[]> {
 // Running
 // ---------------------------------------------------------------------------
 
-async function queueRuns(shop: string, promptIds: string[], engines: EngineKey[], spreadMs: number) {
+async function queueRuns(
+  shop: string,
+  promptIds: string[],
+  engines: EngineKey[],
+  spreadMs: number,
+) {
   const day = new Date().toISOString().slice(0, 10);
   const jobs = promptIds.flatMap((promptId) =>
     engines.map((engine) => ({
@@ -151,13 +187,23 @@ export async function brandFor(shop: string): Promise<Brand> {
 }
 
 /** Worker job: ask one engine one prompt, and save what it said about the store. */
-export async function runPrompt(shop: string, promptId: string, engine: EngineKey) {
-  const prompt = await db.trackedPrompt.findFirst({ where: { id: promptId, shop, active: true } });
+export async function runPrompt(
+  shop: string,
+  promptId: string,
+  engine: EngineKey,
+) {
+  const prompt = await db.trackedPrompt.findFirst({
+    where: { id: promptId, shop, active: true },
+  });
   if (!prompt) return; // removed since it was queued
 
   try {
     const answer = await askEngine(engine, prompt.text);
-    const analysis = analyzeAnswer(answer.text, answer.citations, await brandFor(shop));
+    const analysis = analyzeAnswer(
+      answer.text,
+      answer.citations,
+      await brandFor(shop),
+    );
     await db.visibilityResult.create({
       data: {
         shop,
@@ -174,12 +220,23 @@ export async function runPrompt(shop: string, promptId: string, engine: EngineKe
   } catch (error) {
     // Rate limits and outages: let the queue retry with backoff. Never record
     // them as "not mentioned" (checklist item 38).
-    if (error instanceof EngineError && (error.status === 429 || error.status >= 500 || error.status === 0)) {
+    if (
+      error instanceof EngineError &&
+      (error.status === 429 || error.status >= 500 || error.status === 0)
+    ) {
       if (error.status === 0) return; // engine not connected any more: skip quietly
       throw error;
     }
     await db.visibilityResult.create({
-      data: { shop, promptId, engine, error: String(error instanceof Error ? error.message : error).slice(0, 300) },
+      data: {
+        shop,
+        promptId,
+        engine,
+        error: String(error instanceof Error ? error.message : error).slice(
+          0,
+          300,
+        ),
+      },
     });
   }
 }
@@ -207,7 +264,12 @@ export async function scheduleShop(shop: string) {
     select: { id: true },
   });
   // Spread over 6 hours to stay within the AI providers' rate limits.
-  await queueRuns(shop, prompts.map((p: { id: string }) => p.id), engines, 6 * 3600_000);
+  await queueRuns(
+    shop,
+    prompts.map((p: { id: string }) => p.id),
+    engines,
+    6 * 3600_000,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -256,12 +318,18 @@ export async function engineSummaries(shop: string): Promise<EngineSummary[]> {
     label: ENGINES.find((e) => e.key === r.engine)?.label ?? r.engine,
     runs: Number(r.runs),
     mentions: Number(r.mentions),
-    mentionRate: r.runs ? Math.round((100 * Number(r.mentions)) / Number(r.runs)) : 0,
+    mentionRate: r.runs
+      ? Math.round((100 * Number(r.mentions)) / Number(r.runs))
+      : 0,
   }));
 }
 
 /** Brands AI recommended instead of (or next to) the store, last 30 days. */
-export async function topCompetitors(shop: string, promptId?: string, limit = 10) {
+export async function topCompetitors(
+  shop: string,
+  promptId?: string,
+  limit = 10,
+) {
   return (await db.$queryRawUnsafe(
     `SELECT name, count(*)::int AS mentions FROM (
        SELECT unnest("competitors") AS name FROM "VisibilityResult"

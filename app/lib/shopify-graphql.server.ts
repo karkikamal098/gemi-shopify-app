@@ -26,7 +26,10 @@ function isThrottled(value: unknown): boolean {
 }
 
 function costFrom(value: unknown): QueryCost | undefined {
-  const v = value as { body?: GraphqlBody<unknown>; extensions?: { cost?: QueryCost } };
+  const v = value as {
+    body?: GraphqlBody<unknown>;
+    extensions?: { cost?: QueryCost };
+  };
   return v?.body?.extensions?.cost ?? v?.extensions?.cost;
 }
 
@@ -50,7 +53,11 @@ export async function shopifyGraphql<T>(
     } catch (error) {
       if (isThrottled(error) && attempt < maxAttempts) {
         const cost = costFrom(error);
-        await sleep(cost ? waitMsForCost(cost.throttleStatus, cost.requestedQueryCost) : 2000 * attempt);
+        await sleep(
+          cost
+            ? waitMsForCost(cost.throttleStatus, cost.requestedQueryCost)
+            : 2000 * attempt,
+        );
         continue;
       }
       throw error;
@@ -59,10 +66,16 @@ export async function shopifyGraphql<T>(
     if (body.errors) {
       if (isThrottled(body.errors) && attempt < maxAttempts) {
         const cost = body.extensions?.cost;
-        await sleep(cost ? waitMsForCost(cost.throttleStatus, cost.requestedQueryCost) : 2000 * attempt);
+        await sleep(
+          cost
+            ? waitMsForCost(cost.throttleStatus, cost.requestedQueryCost)
+            : 2000 * attempt,
+        );
         continue;
       }
-      throw new Error(`Shopify GraphQL error: ${JSON.stringify(body.errors).slice(0, 500)}`);
+      throw new Error(
+        `Shopify GraphQL error: ${JSON.stringify(body.errors).slice(0, 500)}`,
+      );
     }
 
     const cost = body.extensions?.cost;

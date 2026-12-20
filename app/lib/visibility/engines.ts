@@ -14,10 +14,34 @@ export interface EngineInfo {
 
 // Order = priority when a plan allows only some engines.
 export const ENGINES: EngineInfo[] = [
-  { key: "chatgpt", label: "ChatGPT", apiKeyEnv: "OPENAI_API_KEY", modelEnv: "OPENAI_MODEL", defaultModel: "gpt-5-mini" },
-  { key: "gemini", label: "Gemini", apiKeyEnv: "GEMINI_API_KEY", modelEnv: "GEMINI_MODEL", defaultModel: "gemini-2.5-flash" },
-  { key: "perplexity", label: "Perplexity", apiKeyEnv: "PERPLEXITY_API_KEY", modelEnv: "PERPLEXITY_MODEL", defaultModel: "sonar" },
-  { key: "claude", label: "Claude", apiKeyEnv: "ANTHROPIC_API_KEY", modelEnv: "ANTHROPIC_MODEL", defaultModel: "claude-haiku-4-5" },
+  {
+    key: "chatgpt",
+    label: "ChatGPT",
+    apiKeyEnv: "OPENAI_API_KEY",
+    modelEnv: "OPENAI_MODEL",
+    defaultModel: "gpt-5-mini",
+  },
+  {
+    key: "gemini",
+    label: "Gemini",
+    apiKeyEnv: "GEMINI_API_KEY",
+    modelEnv: "GEMINI_MODEL",
+    defaultModel: "gemini-2.5-flash",
+  },
+  {
+    key: "perplexity",
+    label: "Perplexity",
+    apiKeyEnv: "PERPLEXITY_API_KEY",
+    modelEnv: "PERPLEXITY_MODEL",
+    defaultModel: "sonar",
+  },
+  {
+    key: "claude",
+    label: "Claude",
+    apiKeyEnv: "ANTHROPIC_API_KEY",
+    modelEnv: "ANTHROPIC_MODEL",
+    defaultModel: "claude-haiku-4-5",
+  },
 ];
 
 export interface EngineAnswer {
@@ -38,10 +62,15 @@ export function parseOpenai(body: unknown): EngineAnswer {
   const citations: string[] = [];
   for (const item of output as { type?: string; content?: unknown[] }[]) {
     if (item.type !== "message") continue;
-    for (const part of (item.content ?? []) as { type?: string; text?: string; annotations?: { type?: string; url?: string }[] }[]) {
+    for (const part of (item.content ?? []) as {
+      type?: string;
+      text?: string;
+      annotations?: { type?: string; url?: string }[];
+    }[]) {
       if (part.type === "output_text" && part.text) {
         texts.push(part.text);
-        for (const a of part.annotations ?? []) if (a.type === "url_citation" && a.url) citations.push(a.url);
+        for (const a of part.annotations ?? [])
+          if (a.type === "url_citation" && a.url) citations.push(a.url);
       }
     }
   }
@@ -49,14 +78,22 @@ export function parseOpenai(body: unknown): EngineAnswer {
 }
 
 export function geminiRequest(prompt: string) {
-  return { contents: [{ role: "user", parts: [{ text: prompt }] }], tools: [{ google_search: {} }] };
+  return {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+  };
 }
 
 export function parseGemini(body: unknown): EngineAnswer {
   const candidate = (body as { candidates?: unknown[] })?.candidates?.[0] as
-    | { content?: { parts?: { text?: string }[] }; groundingMetadata?: { groundingChunks?: { web?: { uri?: string } }[] } }
+    | {
+        content?: { parts?: { text?: string }[] };
+        groundingMetadata?: { groundingChunks?: { web?: { uri?: string } }[] };
+      }
     | undefined;
-  const text = (candidate?.content?.parts ?? []).map((p) => p.text ?? "").join("");
+  const text = (candidate?.content?.parts ?? [])
+    .map((p) => p.text ?? "")
+    .join("");
   const citations = (candidate?.groundingMetadata?.groundingChunks ?? [])
     .map((c) => c.web?.uri)
     .filter((u): u is string => Boolean(u));
@@ -76,7 +113,9 @@ export function parsePerplexity(body: unknown): EngineAnswer {
   const text = b?.choices?.[0]?.message?.content ?? "";
   const citations = [
     ...(b?.citations ?? []),
-    ...(b?.search_results ?? []).map((r) => r.url).filter((u): u is string => Boolean(u)),
+    ...(b?.search_results ?? [])
+      .map((r) => r.url)
+      .filter((u): u is string => Boolean(u)),
   ];
   return { text, citations: unique(citations) };
 }
@@ -94,7 +133,11 @@ export function parseAnthropic(body: unknown): EngineAnswer {
   const content = (body as { content?: unknown[] })?.content ?? [];
   const texts: string[] = [];
   const citations: string[] = [];
-  for (const block of content as { type?: string; text?: string; citations?: { url?: string }[] }[]) {
+  for (const block of content as {
+    type?: string;
+    text?: string;
+    citations?: { url?: string }[];
+  }[]) {
     if (block.type === "text" && block.text) {
       texts.push(block.text);
       for (const c of block.citations ?? []) if (c.url) citations.push(c.url);

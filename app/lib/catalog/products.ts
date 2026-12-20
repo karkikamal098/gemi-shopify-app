@@ -158,7 +158,11 @@ const blankToNull = (value: string | null | undefined) => {
   return trimmed ? trimmed : null;
 };
 
-export function toProductRecord({ product, variants, media }: ProductGroup): ProductRecord {
+export function toProductRecord({
+  product,
+  variants,
+  media,
+}: ProductGroup): ProductRecord {
   const images = media.filter((m) => m.mediaContentType === "IMAGE");
   const record: Omit<ProductRecord, "fieldsHash"> = {
     productGid: product.id,
@@ -218,10 +222,16 @@ export async function* groupBulkLines(
   let current: ProductGroup | null = null;
   for await (const line of lines) {
     if (!line.trim()) continue;
-    const obj = JSON.parse(line) as Record<string, unknown> & { __parentId?: string };
+    const obj = JSON.parse(line) as Record<string, unknown> & {
+      __parentId?: string;
+    };
     if (!obj.__parentId) {
       if (current) yield current;
-      current = { product: obj as unknown as RawProduct, variants: [], media: [] };
+      current = {
+        product: obj as unknown as RawProduct,
+        variants: [],
+        media: [],
+      };
       continue;
     }
     if (!current || obj.__parentId !== current.product.id) {

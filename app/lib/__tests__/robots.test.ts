@@ -22,24 +22,34 @@ describe("robots.txt", () => {
   });
 
   it("applies a wildcard block to every crawler without its own group", () => {
-    const txt = "User-agent: *\nDisallow: /\n\nUser-agent: ClaudeBot\nAllow: /\n";
+    const txt =
+      "User-agent: *\nDisallow: /\n\nUser-agent: ClaudeBot\nAllow: /\n";
     const blocked = blockedAiCrawlers(txt);
     expect(blocked).toContain("GPTBot");
     expect(blocked).not.toContain("ClaudeBot");
   });
 
   it("treats consecutive User-agent lines as one group", () => {
-    const groups = parseRobots("User-agent: GPTBot\nUser-agent: PerplexityBot\nDisallow: /\n");
+    const groups = parseRobots(
+      "User-agent: GPTBot\nUser-agent: PerplexityBot\nDisallow: /\n",
+    );
     expect(isBlocked(groups, "PerplexityBot")).toBe(true);
     expect(isBlocked(groups, "ClaudeBot")).toBe(false);
   });
 
   it("an empty Disallow allows everything; Allow / beats Disallow /", () => {
     expect(blockedAiCrawlers("User-agent: GPTBot\nDisallow:\n")).toEqual([]);
-    expect(isBlocked(parseRobots("User-agent: *\nDisallow: /\nAllow: /\n"), "GPTBot")).toBe(false);
+    expect(
+      isBlocked(
+        parseRobots("User-agent: *\nDisallow: /\nAllow: /\n"),
+        "GPTBot",
+      ),
+    ).toBe(false);
   });
 
   it("ignores comments", () => {
-    expect(blockedAiCrawlers("User-agent: GPTBot # openai\nDisallow: / # all\n")).toEqual(["GPTBot"]);
+    expect(
+      blockedAiCrawlers("User-agent: GPTBot # openai\nDisallow: / # all\n"),
+    ).toEqual(["GPTBot"]);
   });
 });

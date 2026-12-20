@@ -1,6 +1,0 @@
-# Replace with your domain. Point its DNS A record at the VPS first;
-# Caddy then gets and renews the HTTPS certificate automatically.
-gemi.example.com {
-	encode gzip
-	reverse_proxy app:3000
-}
