@@ -91,6 +91,10 @@
 {%- endif -%}
 
 {%- if request.page_type == 'index' and block.settings.organization_schema -%}
+  {%- comment -%}
+    Built in a tag: Shopify's Liquid doesn't allow { or } inside {{ }}, even in quotes.
+  {%- endcomment -%}
+  {%- assign search_url_template = origin | append: routes.search_url | append: '?q={search_term_string}' -%}
   <script type="application/ld+json" data-gemi="organization">
     {
       "@context": "https://schema.org",
@@ -115,7 +119,7 @@
       "url": {{ origin | append: '/' | json }},
       "potentialAction": {
         "@type": "SearchAction",
-        "target": { "@type": "EntryPoint", "urlTemplate": {{ origin | append: routes.search_url | append: '?q={search_term_string}' | json }} },
+        "target": { "@type": "EntryPoint", "urlTemplate": {{ search_url_template | json }} },
         "query-input": "required name=search_term_string"
       }
     }
