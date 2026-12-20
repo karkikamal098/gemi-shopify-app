@@ -5,7 +5,13 @@ describe("describeBillingError", () => {
   it("explains the public distribution problem", () => {
     const p = describeBillingError({
       message: "Error while billing the store",
-      errorData: [{ field: null, message: "Apps without a public distribution cannot use the Billing API" }],
+      errorData: [
+        {
+          field: null,
+          message:
+            "Apps without a public distribution cannot use the Billing API",
+        },
+      ],
     });
     expect(p.detail).toContain("public distribution");
     expect(p.setupHint).toContain("Distribution");

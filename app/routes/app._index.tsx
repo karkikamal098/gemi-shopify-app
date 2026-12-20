@@ -350,7 +350,7 @@ export default function Index() {
                     alignItems="center"
                   >
                     <s-text type="strong">
-                      <span style={{ fontSize: "2rem", lineHeight: 1.1 }}>
+                      <span style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1.15 }}>
                         {readiness.score}
                       </span>
                     </s-text>
@@ -523,7 +523,7 @@ function Stat({ label, value }: { label: string; value: string }) {
       <s-stack direction="block" gap="small-200">
         <s-text color="subdued">{label}</s-text>
         <s-text type="strong">
-          <span style={{ fontSize: "1.5rem", lineHeight: 1.2 }}>{value}</span>
+          <span style={{ fontSize: "1.5rem", fontWeight: 650, lineHeight: 1.2 }}>{value}</span>
         </s-text>
       </s-stack>
     </s-box>

@@ -154,7 +154,7 @@ export default function Visibility() {
                   <s-stack direction="block" gap="small-200">
                     <s-text color="subdued">{s.label}</s-text>
                     <s-text type="strong">
-                      <span style={{ fontSize: "1.5rem", lineHeight: 1.2 }}>
+                      <span style={{ fontSize: "1.5rem", fontWeight: 650, lineHeight: 1.2 }}>
                         {s.mentionRate}%
                       </span>
                     </s-text>

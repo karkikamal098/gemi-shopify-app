@@ -2,6 +2,7 @@ import db from "../db.server";
 import { authenticate, isBillingTest } from "../shopify.server";
 import { PLAN_NAMES, isPlanName, type PlanName } from "./plans";
 import { recordTrialStart } from "./trial.server";
+import { billingBypassPlan } from "./billing-bypass";
 
 type AdminContext = Awaited<ReturnType<typeof authenticate.admin>>;
 
@@ -16,6 +17,22 @@ export async function getActivePlan(
   { billing, session }: AdminContext,
   { fresh = false } = {},
 ): Promise<PlanName | null> {
+  const bypass = billingBypassPlan();
+  if (bypass) {
+    // Dev only (see billing-bypass.ts). Saved so the worker uses the same limits.
+    await db.shop.upsert({
+      where: { shop: session.shop },
+      create: {
+        shop: session.shop,
+        plan: bypass,
+        planCheckedAt: new Date(),
+        trialEndsAt: null,
+      },
+      update: { plan: bypass, planCheckedAt: new Date(), trialEndsAt: null },
+    });
+    return bypass;
+  }
+
   const shopRow = await db.shop.findUnique({ where: { shop: session.shop } });
   const cacheValid =
     !fresh &&
@@ -28,7 +45,8 @@ export async function getActivePlan(
     isTest: isBillingTest,
   });
   const subscription = hasActivePayment ? appSubscriptions[0] : undefined;
-  const plan = subscription && isPlanName(subscription.name) ? subscription.name : null;
+  const plan =
+    subscription && isPlanName(subscription.name) ? subscription.name : null;
 
   if (subscription) {
     // First subscription marks the start of the store's one free trial.
@@ -36,11 +54,19 @@ export async function getActivePlan(
   }
   const trialEndsAt =
     subscription && subscription.trialDays > 0
-      ? new Date(new Date(subscription.createdAt).getTime() + subscription.trialDays * 86_400_000)
+      ? new Date(
+          new Date(subscription.createdAt).getTime() +
+            subscription.trialDays * 86_400_000,
+        )
       : null;
   await db.shop.upsert({
     where: { shop: session.shop },
-    create: { shop: session.shop, plan, planCheckedAt: new Date(), trialEndsAt },
+    create: {
+      shop: session.shop,
+      plan,
+      planCheckedAt: new Date(),
+      trialEndsAt,
+    },
     update: { plan, planCheckedAt: new Date(), trialEndsAt },
   });
   return plan;

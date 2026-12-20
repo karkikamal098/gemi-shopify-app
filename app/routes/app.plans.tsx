@@ -99,6 +99,7 @@ export default function Plans() {
 
   return (
     <s-page heading="Plans">
+      <s-paragraph>{intro}</s-paragraph>
       {problem ? (
         <s-banner tone="critical" heading={problem.message}>
           <s-stack direction="block" gap="small-200">
@@ -111,10 +112,6 @@ export default function Plans() {
           </s-stack>
         </s-banner>
       ) : null}
-
-      <s-section>
-        <s-paragraph>{intro}</s-paragraph>
-      </s-section>
 
       <s-query-container>
         <s-grid
@@ -149,7 +146,7 @@ export default function Plans() {
 
                   <s-stack direction="inline" gap="small-300" alignItems="end">
                     <s-text type="strong">
-                      <span style={{ fontSize: "2rem", lineHeight: 1.1 }}>
+                      <span style={{ fontSize: "1.75rem", fontWeight: 650, lineHeight: 1.15 }}>
                         ${plan.priceUsd}
                       </span>
                     </s-text>
