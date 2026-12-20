@@ -15,7 +15,8 @@ export type CatalogJob =
   | { name: "reconcileShop"; data: { shop: string } }
   | { name: "reconcileAll"; data: Record<string, never> }
   | { name: "storeCheck"; data: { shop: string } }
-  | { name: "indexNowFlush"; data: { shop: string } };
+  | { name: "indexNowFlush"; data: { shop: string } }
+  | { name: "visibilityAll"; data: Record<string, never> };
 
 let connection: IORedis | undefined;
 let queue: Queue | undefined;

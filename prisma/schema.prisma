@@ -47,6 +47,9 @@ model Shop {
   indexNowLastSubmitAt DateTime?
   indexNowLastStatus   Int? // HTTP status of the last submission
   indexNowSubmitted    Int       @default(0) // URLs submitted in total
+  // Visibility tracking (Step 6)
+  trialEndsAt          DateTime? // end of the current subscription's free trial
+  brandNames           String[] // names to look for in AI answers (store name, domain)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -157,4 +160,54 @@ model StoreCheck {
   themeProductSchema     Boolean? // the theme itself outputs Product JSON-LD
   indexNowKeyReachable   Boolean?
   error                  String?
+}
+
+// ---------------------------------------------------------------------------
+// AI traffic and revenue, from the Gemi web pixel. Daily totals only: no
+// customer data, IPs or order details are stored.
+// ---------------------------------------------------------------------------
+model AiTraffic {
+  id       String   @id @default(cuid())
+  shop     String
+  day      DateTime @db.Date
+  source   String // chatgpt | perplexity | gemini | ...
+  visits   Int      @default(0)
+  orders   Int      @default(0)
+  revenue  Decimal  @default(0) @db.Decimal(14, 2)
+  currency String?
+
+  @@unique([shop, day, source])
+  @@index([shop, day])
+}
+
+// ---------------------------------------------------------------------------
+// Step 6: AI visibility tracking. Questions a shopper might ask an AI
+// assistant, and whether each assistant mentions the store in its answer.
+// ---------------------------------------------------------------------------
+model TrackedPrompt {
+  id        String   @id @default(cuid())
+  shop      String
+  text      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([shop])
+}
+
+model VisibilityResult {
+  id          String   @id @default(cuid())
+  shop        String
+  promptId    String
+  engine      String // chatgpt | gemini | perplexity | claude
+  ranAt       DateTime @default(now())
+  mentioned   Boolean  @default(false) // store named in the answer
+  position    Int? // rank in the answer's list, when it gives one
+  cited       Boolean  @default(false) // store's site among the sources
+  competitors String[] // other brands/stores the answer recommended
+  citations   String[] // source URLs the answer used
+  excerpt     String? // the sentence that mentions the store
+  error       String?
+
+  @@index([shop, promptId, engine, ranAt])
+  @@index([shop, ranAt])
 }

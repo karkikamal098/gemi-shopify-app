@@ -80,6 +80,9 @@ export async function handleShopRedact(shop: string, webhookId: string | undefin
     db.product.deleteMany({ where: { shop } }),
     db.catalogSync.deleteMany({ where: { shop } }),
     db.storeCheck.deleteMany({ where: { shop } }),
+    db.aiTraffic.deleteMany({ where: { shop } }),
+    db.visibilityResult.deleteMany({ where: { shop } }),
+    db.trackedPrompt.deleteMany({ where: { shop } }),
     db.shop.deleteMany({ where: { shop } }),
     // Add every new per-shop table here as Gemi grows.
   ]);

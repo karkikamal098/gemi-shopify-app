@@ -35,7 +35,7 @@ function parseThemeJson(content: string): unknown {
 export async function runStoreCheck(shop: string) {
   const { admin } = await unauthenticated.admin(shop);
   const data = await shopifyGraphql<{
-    shop: { primaryDomain: { url: string } };
+    shop: { name: string; primaryDomain: { url: string } };
     onlineStore: { passwordProtection: { enabled: boolean } };
     themes: {
       nodes: {
@@ -46,7 +46,7 @@ export async function runStoreCheck(shop: string) {
     admin,
     `#graphql
       query GemiStoreCheck {
-        shop { primaryDomain { url } }
+        shop { name primaryDomain { url } }
         onlineStore { passwordProtection { enabled } }
         themes(first: 1, roles: [MAIN]) {
           nodes {
@@ -124,6 +124,8 @@ export async function runStoreCheck(shop: string) {
     indexNowKeyReachable,
     error: null,
   };
+  // The store's name is what AI answers mention; used by visibility tracking.
+  await db.shop.updateMany({ where: { shop }, data: { brandNames: [data.shop.name] } });
   await db.storeCheck.upsert({
     where: { shop },
     create: { shop, ...result },

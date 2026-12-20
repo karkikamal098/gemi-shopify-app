@@ -7,6 +7,7 @@ import {
 } from "@shopify/shopify-app-react-router/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
+import { ensureWebPixel } from "./lib/pixel.server";
 import {
   PLAN_GROWTH,
   PLAN_PRO,
@@ -56,12 +57,19 @@ const shopify = shopifyApp({
   },
   hooks: {
     // Runs after every successful install or reinstall (OAuth).
-    afterAuth: async ({ session }) => {
+    afterAuth: async ({ session, admin }) => {
       await prisma.shop.upsert({
         where: { shop: session.shop },
         create: { shop: session.shop },
         update: { uninstalledAt: null, installedAt: new Date() },
       });
+      // Turn on the AI traffic pixel. A failure here must not block install;
+      // it is retried on the next sign-in.
+      try {
+        await ensureWebPixel(admin, session.shop);
+      } catch (error) {
+        console.error("Could not activate web pixel:", error);
+      }
     },
   },
   ...(process.env.SHOP_CUSTOM_DOMAIN

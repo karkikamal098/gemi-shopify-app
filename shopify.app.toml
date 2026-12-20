@@ -9,10 +9,12 @@ embedded = true
 # Request only what each shipped feature needs (App Store requirement 3.2).
 # read_products: catalog scan. read_themes: check that Gemi's app embed is on
 # (read only; Gemi never edits theme files). write_app_proxy: serve the
-# IndexNow key file at /apps/gemi on the store's domain.
+# IndexNow key file at /apps/gemi on the store's domain. write_pixels +
+# read_customer_events: the AI traffic pixel (visits and order totals from AI
+# assistants; no customer data is stored).
 # Add write_products only when the fix engine ships; read_orders (protected
 # customer data, needs approval) only when revenue attribution ships.
-scopes = "read_products,read_themes,write_app_proxy"
+scopes = "read_products,read_themes,write_app_proxy,write_pixels,read_customer_events"
 
 [app_proxy]
 # https://<store>/apps/gemi/... is forwarded to /proxy/... on the app server.

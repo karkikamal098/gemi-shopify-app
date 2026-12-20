@@ -9,6 +9,8 @@ import { getActivePlan } from "../lib/billing.server";
 import { ensureInitialSync, latestSync } from "../lib/catalog/sync.server";
 import { enqueueStoreCheck } from "../lib/queue.server";
 import { getReadiness } from "../lib/readiness/score.server";
+import { trafficSummary } from "../lib/ai-traffic.server";
+import { AI_SOURCES, isAiSource } from "../lib/ai-sources";
 import { activateSchemaEmbedUrl } from "../lib/admin-links";
 
 // Home page: AI Readiness score, setup status and the top fixes.
@@ -25,7 +27,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     console.error("Could not queue initial catalog sync:", error);
   }
 
-  const [sync, readiness, shopRow, storeCheck] = await Promise.all([
+  const [sync, readiness, shopRow, storeCheck, traffic] = await Promise.all([
     latestSync(shop),
     getReadiness(shop),
     db.shop.findUnique({
@@ -36,6 +38,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       where: { shop },
       select: { schemaEmbedEnabled: true, themeProductSchema: true, indexNowKeyReachable: true, passwordProtected: true },
     }),
+    trafficSummary(shop, 30),
   ]);
 
   return {
@@ -58,6 +61,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     schemaEmbedEnabled: storeCheck?.schemaEmbedEnabled ?? null,
     themeProductSchema: storeCheck?.themeProductSchema ?? null,
     passwordProtected: storeCheck?.passwordProtected ?? null,
+    traffic: traffic.map((t) => ({
+      ...t,
+      label: isAiSource(t.source) ? AI_SOURCES[t.source] : t.source,
+    })),
   };
 };
 
@@ -119,7 +126,7 @@ function scoreTone(score: number): "success" | "warning" | "critical" {
 
 export default function Index() {
   const data = useLoaderData<typeof loader>();
-  const { apiKey, plan, readiness, sync, indexNow, schemaEmbedEnabled, themeProductSchema } = data;
+  const { apiKey, plan, readiness, sync, indexNow, schemaEmbedEnabled, themeProductSchema, traffic } = data;
   const revalidator = useRevalidator();
   const navigation = useNavigation();
   const catalog = catalogStep(sync, readiness.productCount);
@@ -216,6 +223,36 @@ export default function Index() {
             ))}
             <s-link href="/app/fixes">See all fixes</s-link>
           </s-stack>
+        )}
+      </s-section>
+
+      <s-section heading="Visitors from AI assistants (last 30 days)">
+        {traffic.length === 0 ? (
+          <s-paragraph>
+            No visits from AI assistants yet. Gemi counts shoppers who arrive from ChatGPT, Perplexity, Gemini,
+            Copilot, Claude and others, and the orders they place within 30 days.
+          </s-paragraph>
+        ) : (
+          <s-table>
+            <s-table-header-row>
+              <s-table-header>Assistant</s-table-header>
+              <s-table-header format="numeric">Visits</s-table-header>
+              <s-table-header format="numeric">Orders</s-table-header>
+              <s-table-header format="numeric">Revenue</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {traffic.map((t) => (
+                <s-table-row key={t.source}>
+                  <s-table-cell>{t.label}</s-table-cell>
+                  <s-table-cell>{t.visits.toLocaleString()}</s-table-cell>
+                  <s-table-cell>{t.orders.toLocaleString()}</s-table-cell>
+                  <s-table-cell>
+                    {t.revenue.toLocaleString(undefined, { style: t.currency ? "currency" : "decimal", currency: t.currency ?? undefined })}
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
         )}
       </s-section>
 

@@ -1,0 +1,27 @@
+name = "Gemi AI traffic"
+type = "web_pixel_extension"
+handle = "gemi-pixel"
+runtime_context = "strict"
+
+# Runs only where the visitor allows analytics. Gemi uses the data for the
+# merchant's own analytics, never for marketing or sale.
+[customer_privacy]
+analytics = true
+marketing = false
+preferences = false
+sale_of_data = "disabled"
+
+[settings]
+type = "object"
+
+  [settings.fields.collectUrl]
+  name = "Collect URL"
+  description = "Where the pixel sends AI visit and order counts (set by the app)."
+  type = "single_line_text_field"
+  validations = [ { name = "min", value = "1" } ]
+
+  [settings.fields.shop]
+  name = "Shop"
+  description = "The store's myshopify domain (set by the app)."
+  type = "single_line_text_field"
+  validations = [ { name = "min", value = "1" } ]

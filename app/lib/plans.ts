@@ -11,28 +11,50 @@ export type PlanName = typeof PLAN_STARTER | typeof PLAN_GROWTH | typeof PLAN_PR
 
 export const PLAN_NAMES: PlanName[] = [PLAN_STARTER, PLAN_GROWTH, PLAN_PRO];
 
+export interface PlanFeature {
+  text: string;
+  comingSoon?: boolean; // shown as "Coming soon"; not counted as a feature yet
+}
+
 export interface PlanInfo {
   name: PlanName;
   priceUsd: number;
   summary: string;
-  features: string[];
+  features: PlanFeature[];
 }
 
-// Keep this text in sync with the pricing entered on the App Store listing:
-// a mismatch is a common reason for review failure.
+export interface PlanLimits {
+  prompts: number; // tracked prompts
+  engines: number; // AI engines checked per prompt
+  runEveryDays: number; // 7 = weekly, 1 = daily
+}
+
+export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
+  Starter: { prompts: 15, engines: 3, runEveryDays: 7 },
+  Growth: { prompts: 50, engines: 4, runEveryDays: 1 },
+  Pro: { prompts: 150, engines: 4, runEveryDays: 1 },
+};
+
+// During the free trial every plan tracks up to this many prompts, so a trial
+// can't run up large AI costs before the first charge.
+export const TRIAL_PROMPT_LIMIT = 5;
+
+// Keep this text in sync with the App Store listing: a mismatch is a common
+// reason for review failure. Only list a feature without comingSoon once it
+// actually works in the app.
 export const PLANS: PlanInfo[] = [
   {
     name: PLAN_STARTER,
     priceUsd: 19,
     summary: "For new stores getting ready for AI search",
     features: [
-      "AI Readiness score and fix list",
-      "Structured data (JSON-LD) for products",
-      "llms.txt and agents.md audit",
-      "IndexNow submissions for changed products",
-      "AI traffic and revenue reports",
-      "15 tracked prompts on 3 AI engines, weekly",
-      "30 AI product fixes per month",
+      { text: "AI Readiness score and fix list" },
+      { text: "Structured data (JSON-LD) for products" },
+      { text: "llms.txt, agents.md and robots.txt checks" },
+      { text: "IndexNow submissions for changed products" },
+      { text: "AI traffic and revenue by assistant" },
+      { text: "15 tracked prompts on 3 AI assistants, weekly" },
+      { text: "AI product fixes", comingSoon: true },
     ],
   },
   {
@@ -40,10 +62,11 @@ export const PLANS: PlanInfo[] = [
     priceUsd: 49,
     summary: "For stores that want daily AI visibility tracking",
     features: [
-      "Everything in Starter",
-      "50 tracked prompts on all AI engines, daily",
-      "Content studio",
-      "Accuracy Guard for prices and policies",
+      { text: "Everything in Starter" },
+      { text: "50 tracked prompts on all AI assistants, daily" },
+      { text: "Competitors and sources in AI answers" },
+      { text: "Content studio", comingSoon: true },
+      { text: "Accuracy Guard for prices and policies", comingSoon: true },
     ],
   },
   {
@@ -51,11 +74,11 @@ export const PLANS: PlanInfo[] = [
     priceUsd: 129,
     summary: "For larger catalogs and multiple markets",
     features: [
-      "Everything in Growth",
-      "150 tracked prompts",
-      "Multiple markets and languages",
-      "ChatGPT product feeds",
-      "Priority support",
+      { text: "Everything in Growth" },
+      { text: "150 tracked prompts, daily" },
+      { text: "Priority support" },
+      { text: "Multiple markets and languages", comingSoon: true },
+      { text: "ChatGPT product feeds", comingSoon: true },
     ],
   },
 ];

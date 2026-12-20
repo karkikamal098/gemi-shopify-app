@@ -34,10 +34,14 @@ export async function getActivePlan(
     // First subscription marks the start of the store's one free trial.
     await recordTrialStart(session.shop, new Date(subscription.createdAt));
   }
+  const trialEndsAt =
+    subscription && subscription.trialDays > 0
+      ? new Date(new Date(subscription.createdAt).getTime() + subscription.trialDays * 86_400_000)
+      : null;
   await db.shop.upsert({
     where: { shop: session.shop },
-    create: { shop: session.shop, plan, planCheckedAt: new Date() },
-    update: { plan, planCheckedAt: new Date() },
+    create: { shop: session.shop, plan, planCheckedAt: new Date(), trialEndsAt },
+    update: { plan, planCheckedAt: new Date(), trialEndsAt },
   });
   return plan;
 }

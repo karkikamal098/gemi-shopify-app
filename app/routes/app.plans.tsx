@@ -75,7 +75,15 @@ export default function Plans() {
                 <s-paragraph>{plan.summary}</s-paragraph>
                 <s-unordered-list>
                   {plan.features.map((feature) => (
-                    <s-list-item key={feature}>{feature}</s-list-item>
+                    <s-list-item key={feature.text}>
+                      {feature.text}
+                      {feature.comingSoon ? (
+                        <>
+                          {" "}
+                          <s-badge>Coming soon</s-badge>
+                        </>
+                      ) : null}
+                    </s-list-item>
                   ))}
                 </s-unordered-list>
                 <Form method="post">

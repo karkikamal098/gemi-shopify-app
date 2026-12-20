@@ -21,6 +21,7 @@ import {
 } from "../app/lib/catalog/sync.server";
 import { runStoreCheck } from "../app/lib/readiness/store-check.server";
 import { flushIndexNow } from "../app/lib/indexnow.server";
+import { VISIBILITY_QUEUE, runPrompt, scheduleShop } from "../app/lib/visibility/visibility.server";
 
 // Jobs from many stores share this pool. Shopify's rate limit is per store, so
 // running several stores in parallel is safe; one store's big job only ever
@@ -62,6 +63,11 @@ async function handle(job: Job) {
       );
       return { queued: shops.length };
     }
+    case "visibilityAll": {
+      const shops = await activeShops();
+      for (const shop of shops) await scheduleShop(shop);
+      return { shops: shops.length };
+    }
     default:
       throw new Error(`Unknown job: ${job.name}`);
   }
@@ -75,9 +81,31 @@ async function main() {
     { name: "reconcileAll", data: {} },
   );
 
+  // AI visibility runs once a day at 04:41 UTC (spread over 6 hours per store).
+  await catalogQueue().upsertJobScheduler(
+    "visibility-daily",
+    { pattern: "41 4 * * *" },
+    { name: "visibilityAll", data: {} },
+  );
+
   const worker = new Worker(CATALOG_QUEUE, handle, {
     connection: redisConnection(),
     concurrency: CONCURRENCY,
+  });
+
+  // AI calls: separate queue, rate limited across all stores so Gemi stays
+  // inside the AI providers' per-minute limits (checklist item 37).
+  const visibilityWorker = new Worker(
+    VISIBILITY_QUEUE,
+    async (job: Job) => runPrompt(job.data.shop, job.data.promptId, job.data.engine),
+    {
+      connection: redisConnection(),
+      concurrency: Number(process.env.VISIBILITY_CONCURRENCY || 3),
+      limiter: { max: Number(process.env.VISIBILITY_RATE_PER_MINUTE || 30), duration: 60_000 },
+    },
+  );
+  visibilityWorker.on("failed", (job, error) => {
+    console.error(`[worker] visibility ${job?.data?.engine} failed (attempt ${job?.attemptsMade}):`, error.message);
   });
   worker.on("failed", (job, error) => {
     console.error(`[worker] ${job?.name} failed (attempt ${job?.attemptsMade}):`, error.message);
@@ -87,7 +115,7 @@ async function main() {
 
   const shutdown = async () => {
     console.log("[worker] shutting down");
-    await worker.close();
+    await Promise.all([worker.close(), visibilityWorker.close()]);
     process.exit(0);
   };
   process.on("SIGTERM", shutdown);

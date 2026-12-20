@@ -49,7 +49,21 @@ Built on Shopify's official React Router app template.
 - Only products whose content changed (or were deleted) are submitted, batched every 5 minutes per store, up to 10,000 URLs per request
 - Paused for password-protected stores; 429 retried; 403 (key not reachable, e.g. app proxy path renamed) shown on the Home page
 
-Next: Step 6, AI visibility tracking (prompts on ChatGPT, Gemini, Claude, Perplexity).
+**Step 6: AI visibility tracking** (switched on per assistant by API keys in `.env`)
+
+- Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Sonar) and Claude (web search) and records: mentioned or not, list position, own site cited, competitors named, source URLs
+- Plan limits: Starter 15 prompts / 3 assistants / weekly; Growth 50 / all / daily; Pro 150 / all / daily; free trial capped at 5 prompts
+- Separate queue with a global rate limit; failed or rate-limited calls are retried and never counted as "not mentioned"
+- Prompt ideas generated from the store's own catalog (no AI needed)
+- With no keys set, the page explains tracking starts soon and merchants can already add prompts
+
+**AI traffic and revenue** (web pixel `extensions/gemi-pixel`)
+
+- Counts visits arriving from ChatGPT, Perplexity, Gemini, Copilot, Claude, DeepSeek, Grok and Meta AI (referrer or utm_source), and orders those visitors place within 30 days
+- Daily totals only: no customer data, IPs or order details stored; each order counted once
+- Runs only with the shopper's analytics consent; activated automatically on install
+
+**Plans page** marks features that aren't built yet as "Coming soon" (keep the App Store listing in line with it).
 
 ## Requirements
 
@@ -67,7 +81,7 @@ cp .env.example .env              # fill in DATABASE_URL and SHOP_HASH_SALT
 npm run config:link               # connect to your app in the Partner Dashboard
 npx prisma migrate deploy         # create the tables
 npm run dev                       # starts a tunnel and opens the app on your dev store
-npm run worker                    # in a second terminal: background jobs
+npm run worker                    # in a second terminal: background jobs and AI checks
 ```
 
 `npm run dev` fills in `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_APP_URL` for you.
