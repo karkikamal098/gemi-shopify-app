@@ -1,9 +1,11 @@
-# Gemi app configuration. Link it to your app in the Partner Dashboard with:
-#   npm run config:link
-# That command fills in client_id, application_url and redirect URLs.
-client_id = ""
-name = "Gemi: ChatGPT & Claude SEO"
+# Gemi app configuration. Linked to the Gemi app in the Partner Dashboard
+# (npm run config:link). `npm run dev` updates the URLs automatically.
+# Careful: config:link can rewrite this file. After running it, check that
+# scopes, api_version and webhooks below are unchanged.
+client_id = "7d77f7d196bee1d2d28f50d15aa0a8a4"
+name = "Gemi: SEO AEO ChatGPT Claude"
 embedded = true
+application_url = "https://shopify.dev/apps/default-app-home"
 
 [access_scopes]
 # Request only what each shipped feature needs (App Store requirement 3.2).
@@ -66,3 +68,10 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   compliance_topics = [ "shop/redact" ]
   uri = "/webhooks/shop/redact"
+
+[auth]
+redirect_urls = [ "https://shopify.dev/apps/default-app-home/api/auth" ]
+
+[build]
+include_config_on_deploy = true
+automatically_update_urls_on_dev = true

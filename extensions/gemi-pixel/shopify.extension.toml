@@ -2,6 +2,7 @@ name = "Gemi AI traffic"
 type = "web_pixel_extension"
 handle = "gemi-pixel"
 runtime_context = "strict"
+uid = "349623bb-b859-3e16-e48e-3a3a1d492d6e345366b3"
 
 # Runs only where the visitor allows analytics. Gemi uses the data for the
 # merchant's own analytics, never for marketing or sale.
