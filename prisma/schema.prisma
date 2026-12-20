@@ -42,6 +42,11 @@ model Shop {
   uninstalledAt DateTime?
   plan          String? // Starter | Growth | Pro, cached from Shopify Billing
   planCheckedAt DateTime? // when the cached plan was last confirmed with Shopify
+  // IndexNow (Step 5)
+  indexNowKey          String?
+  indexNowLastSubmitAt DateTime?
+  indexNowLastStatus   Int? // HTTP status of the last submission
+  indexNowSubmitted    Int       @default(0) // URLs submitted in total
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -133,4 +138,23 @@ model CatalogSync {
   finishedAt      DateTime?
 
   @@index([shop, startedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Step 3: store-level AI Readiness checks (one row per store, replaced on
+// each check). Product-level checks are computed from Product rows.
+// ---------------------------------------------------------------------------
+model StoreCheck {
+  shop                   String   @id
+  checkedAt              DateTime @default(now())
+  primaryUrl             String?
+  passwordProtected      Boolean?
+  blockedAiBots          String[] // AI crawlers that robots.txt blocks
+  robotsReachable        Boolean?
+  llmsTxtReachable       Boolean?
+  agentsMdReachable      Boolean?
+  schemaEmbedEnabled     Boolean?
+  themeProductSchema     Boolean? // the theme itself outputs Product JSON-LD
+  indexNowKeyReachable   Boolean?
+  error                  String?
 }

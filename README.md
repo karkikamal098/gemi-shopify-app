@@ -29,7 +29,27 @@ Built on Shopify's official React Router app template.
 - Gemi tracks **active** products only: what shoppers and AI assistants can see
 - Home page shows live scan progress
 
-Next: Step 3, AI Readiness scan and score.
+**Step 3: AI Readiness score and fixes**
+
+- Score out of 100: 60% product data (12 weighted checks per product), 40% store setup
+- Product checks: description length, Shopify category, images, alt text, meta description, brand, product type, page title, SKUs, price, stock, title length. Counted in one SQL pass, fast for 100k products
+- Store checks (background job after each scan and nightly): password protection, robots.txt blocking 10 AI crawlers, Shopify's /llms.txt and /agents.md, Gemi's app embed on/off, theme's own Product schema, IndexNow key reachable
+- Home page: score, top 5 fixes, setup status, "Check again"; Fixes page lists every issue; each issue lists its products with links to edit them
+
+**Step 4: Structured data (theme app extension `extensions/gemi-schema`)**
+
+- App embed, server-rendered Liquid only (no JavaScript): Product with all variants as offers, GTIN from valid barcodes, brand, category, up to 10 images, ratings from Shopify's standard review metafields; BreadcrumbList; Organization and WebSite with search on the home page
+- Merchant can switch each part off in the theme editor
+- One-click "Turn on structured data" link (theme editor deep link with activateAppId)
+- Never edits theme files (Built for Shopify rule)
+
+**Step 5: IndexNow**
+
+- Per-store key served at `/apps/gemi/indexnow/<key>.txt` through the app proxy
+- Only products whose content changed (or were deleted) are submitted, batched every 5 minutes per store, up to 10,000 URLs per request
+- Paused for password-protected stores; 429 retried; 403 (key not reachable, e.g. app proxy path renamed) shown on the Home page
+
+Next: Step 6, AI visibility tracking (prompts on ChatGPT, Gemini, Claude, Perplexity).
 
 ## Requirements
 

@@ -1,5 +1,6 @@
 import db from "../db.server";
 import { hashShop } from "./hash.server";
+import { clearIndexNowQueue } from "./indexnow.server";
 
 // Shopify's mandatory privacy webhooks (required for every App Store app):
 //   customers/data_request, customers/redact, shop/redact.
@@ -78,8 +79,10 @@ export async function handleShopRedact(shop: string, webhookId: string | undefin
     db.webhookReceipt.deleteMany({ where: { shop } }),
     db.product.deleteMany({ where: { shop } }),
     db.catalogSync.deleteMany({ where: { shop } }),
+    db.storeCheck.deleteMany({ where: { shop } }),
     db.shop.deleteMany({ where: { shop } }),
     // Add every new per-shop table here as Gemi grows.
   ]);
+  await clearIndexNowQueue(shop);
   await logCompleted("shop/redact", shop, webhookId, "All store data deleted.");
 }

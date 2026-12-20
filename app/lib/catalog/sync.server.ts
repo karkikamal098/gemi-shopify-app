@@ -5,7 +5,8 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import db from "../../db.server";
 import { unauthenticated } from "../../shopify.server";
 import { shopifyGraphql, type AdminClient } from "../shopify-graphql.server";
-import { enqueueFullSync, enqueuePollBulk } from "../queue.server";
+import { enqueueFullSync, enqueuePollBulk, enqueueStoreCheck } from "../queue.server";
+import { queueIndexNowUrl } from "../indexnow.server";
 import {
   ACTIVE_FILTER,
   BULK_PRODUCTS_QUERY,
@@ -175,6 +176,8 @@ export async function pollBulkOperation(shop: string, syncId: string) {
         where: { id: syncId },
         data: { status: "COMPLETED", productsSynced: synced, finishedAt: new Date() },
       });
+      // Products are in: run the store-level readiness checks next.
+      await enqueueStoreCheck(shop);
     } catch (error) {
       await db.catalogSync.update({
         where: { id: syncId },
@@ -308,11 +311,18 @@ export async function syncOneProduct(shop: string, productGid: string): Promise<
   // Nothing Gemi cares about changed (e.g. Shopify only bumped updatedAt).
   if (existing?.fieldsHash === record.fieldsHash) return "unchanged";
   await saveProducts(shop, [record], null);
+  await queueIndexNowUrl(shop, record.onlineStoreUrl);
   return "changed";
 }
 
 export async function deleteOneProduct(shop: string, productGid: string) {
+  const existing = await db.product.findUnique({
+    where: { shop_productGid: { shop, productGid } },
+    select: { onlineStoreUrl: true },
+  });
   await db.product.deleteMany({ where: { shop, productGid } });
+  // Tell search engines the page is gone so they drop it sooner.
+  await queueIndexNowUrl(shop, existing?.onlineStoreUrl);
 }
 
 // ---------------------------------------------------------------------------
@@ -367,7 +377,10 @@ export async function reconcileShop(shop: string) {
       });
       const known = new Map(existing.map((e: { productGid: string; fieldsHash: string }) => [e.productGid, e.fieldsHash]));
       const toSave = records.filter((r) => known.get(r.productGid) !== r.fieldsHash);
-      if (toSave.length) await saveProducts(shop, toSave, null);
+      if (toSave.length) {
+        await saveProducts(shop, toSave, null);
+        for (const record of toSave) await queueIndexNowUrl(shop, record.onlineStoreUrl);
+      }
       changed += toSave.length;
       after = page.products.pageInfo.hasNextPage ? page.products.pageInfo.endCursor : null;
     } while (after);
@@ -392,6 +405,7 @@ export async function reconcileShop(shop: string) {
       where: { id: run.id },
       data: { status: "COMPLETED", productsSynced: changed, finishedAt: new Date() },
     });
+    await enqueueStoreCheck(shop); // nightly re-check of robots.txt, embed, etc.
   } catch (error) {
     await db.catalogSync.update({
       where: { id: run.id },

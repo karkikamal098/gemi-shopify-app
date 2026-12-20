@@ -7,10 +7,19 @@ embedded = true
 
 [access_scopes]
 # Request only what each shipped feature needs (App Store requirement 3.2).
-# Step 1 needs product read access for the catalog scan that comes next.
+# read_products: catalog scan. read_themes: check that Gemi's app embed is on
+# (read only; Gemi never edits theme files). write_app_proxy: serve the
+# IndexNow key file at /apps/gemi on the store's domain.
 # Add write_products only when the fix engine ships; read_orders (protected
 # customer data, needs approval) only when revenue attribution ships.
-scopes = "read_products"
+scopes = "read_products,read_themes,write_app_proxy"
+
+[app_proxy]
+# https://<store>/apps/gemi/... is forwarded to /proxy/... on the app server.
+# Merchants can rename prefix/subpath; Gemi detects that (IndexNow key check).
+url = "/proxy"
+prefix = "apps"
+subpath = "gemi"
 
 [webhooks]
 api_version = "2026-10"

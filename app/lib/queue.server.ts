@@ -13,7 +13,9 @@ export type CatalogJob =
   | { name: "productChanged"; data: { shop: string; productGid: string } }
   | { name: "productDeleted"; data: { shop: string; productGid: string } }
   | { name: "reconcileShop"; data: { shop: string } }
-  | { name: "reconcileAll"; data: Record<string, never> };
+  | { name: "reconcileAll"; data: Record<string, never> }
+  | { name: "storeCheck"; data: { shop: string } }
+  | { name: "indexNowFlush"; data: { shop: string } };
 
 let connection: IORedis | undefined;
 let queue: Queue | undefined;
@@ -96,5 +98,14 @@ export async function enqueuePollBulk(shop: string, syncId: string, delayMs: num
     { shop, syncId },
     // A new id per poll so a delayed re-poll can be queued while this one runs.
     { jobId: jobId("poll", syncId, String(Date.now())), delay: delayMs, removeOnComplete: true },
+  );
+}
+
+/** Queue a store readiness check; repeats while one is waiting are ignored. */
+export async function enqueueStoreCheck(shop: string, delayMs = 0) {
+  await addCatalogJob(
+    "storeCheck",
+    { shop },
+    { jobId: jobId("chk", shop), delay: delayMs, removeOnComplete: true, removeOnFail: true },
   );
 }

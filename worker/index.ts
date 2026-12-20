@@ -13,11 +13,14 @@ import {
 import {
   activeShops,
   deleteOneProduct,
+  isShopActive,
   pollBulkOperation,
   reconcileShop,
   startFullSync,
   syncOneProduct,
 } from "../app/lib/catalog/sync.server";
+import { runStoreCheck } from "../app/lib/readiness/store-check.server";
+import { flushIndexNow } from "../app/lib/indexnow.server";
 
 // Jobs from many stores share this pool. Shopify's rate limit is per store, so
 // running several stores in parallel is safe; one store's big job only ever
@@ -36,6 +39,10 @@ async function handle(job: Job) {
       return deleteOneProduct(job.data.shop, job.data.productGid);
     case "reconcileShop":
       return reconcileShop(job.data.shop);
+    case "storeCheck":
+      return (await isShopActive(job.data.shop)) ? runStoreCheck(job.data.shop) : null;
+    case "indexNowFlush":
+      return (await isShopActive(job.data.shop)) ? flushIndexNow(job.data.shop) : null;
     case "reconcileAll": {
       // Spread stores over 2 hours so they don't all hit Shopify and the
       // database at the same moment.
