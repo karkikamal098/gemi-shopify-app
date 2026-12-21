@@ -12,11 +12,13 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import db from "../db.server";
+import { COUNTRIES, LANGUAGES, cleanMarket, marketLabel } from "../lib/markets";
 import { authenticate } from "../shopify.server";
 import { ENGINES } from "../lib/visibility/engines";
 import {
   addPrompt,
   engineSummaries,
+  marketSummaries,
   enginesFor,
   latestResults,
   limitsFor,
@@ -33,7 +35,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const limits = await limitsFor(shop);
   const engineKeys = limits ? enginesFor(limits) : [];
 
-  const [prompts, latest, summaries, competitors, suggestions] =
+  const [prompts, latest, summaries, competitors, suggestions, markets] =
     await Promise.all([
       db.trackedPrompt.findMany({
         where: { shop, active: true },
@@ -43,6 +45,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       engineSummaries(shop),
       topCompetitors(shop),
       suggestPrompts(shop),
+      marketSummaries(shop),
     ]);
 
   return {
@@ -51,10 +54,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       key: e.key,
       label: e.label,
     })),
-    prompts: prompts.map((p: { id: string; text: string }) => ({
-      id: p.id,
-      text: p.text,
-    })),
+    prompts: prompts.map(
+      (p: {
+        id: string;
+        text: string;
+        country: string | null;
+        language: string | null;
+      }) => ({
+        id: p.id,
+        text: p.text,
+        market: marketLabel({ country: p.country, language: p.language }),
+      }),
+    ),
+    markets: markets.map((m) => ({ ...m, label: marketLabel(m) })),
+    countries: Object.entries(COUNTRIES).sort((a, b) =>
+      a[1].localeCompare(b[1]),
+    ),
+    languages: Object.entries(LANGUAGES).sort((a, b) =>
+      a[1].localeCompare(b[1]),
+    ),
     latest: latest.map((r) => ({
       ...r,
       ranAt: new Date(r.ranAt).toISOString(),
@@ -76,6 +94,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const result = await addPrompt(
       session.shop,
       String(form.get("text") ?? ""),
+      cleanMarket(form.get("country"), form.get("language")),
     );
     return result.ok
       ? { ok: true as const }
@@ -118,6 +137,9 @@ export default function Visibility() {
     summaries,
     competitors,
     suggestions,
+    markets,
+    countries,
+    languages,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -180,6 +202,31 @@ export default function Visibility() {
         </s-section>
       ) : null}
 
+      {markets.length > 1 ? (
+        <s-section heading="By market (last 30 days)">
+          <s-table>
+            <s-table-header-row>
+              <s-table-header>Market</s-table-header>
+              <s-table-header format="numeric">Prompts</s-table-header>
+              <s-table-header format="numeric">Answers checked</s-table-header>
+              <s-table-header format="numeric">Mentioned</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {markets.map((m) => (
+                <s-table-row key={`${m.country}-${m.language}`}>
+                  <s-table-cell>{m.label}</s-table-cell>
+                  <s-table-cell>{m.prompts}</s-table-cell>
+                  <s-table-cell>{m.runs}</s-table-cell>
+                  <s-table-cell>
+                    {m.runs ? `${m.mentionRate}%` : "–"}
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        </s-section>
+      ) : null}
+
       <s-section heading="Tracked prompts">
         <s-stack direction="block" gap="base">
           <s-text color="subdued">
@@ -201,6 +248,9 @@ export default function Visibility() {
                 {atLimit
                   ? ". Remove a prompt or upgrade your plan to add more."
                   : ""}
+                {limits.markets
+                  ? ". Pick a market and language to see what shoppers there are told."
+                  : ". Tracking other countries and languages is part of the Pro plan."}
               </s-text>
             </s-stack>
           ) : null}
@@ -218,6 +268,26 @@ export default function Visibility() {
                 placeholder="e.g. What's the best eco-friendly yoga mat?"
                 disabled={atLimit}
               />
+              {limits?.markets ? (
+                <>
+                  <s-select name="country" label="Market" disabled={atLimit}>
+                    <s-option value="">Default</s-option>
+                    {countries.map(([code, name]) => (
+                      <s-option key={code} value={code}>
+                        {name}
+                      </s-option>
+                    ))}
+                  </s-select>
+                  <s-select name="language" label="Language" disabled={atLimit}>
+                    <s-option value="">Default</s-option>
+                    {languages.map(([code, name]) => (
+                      <s-option key={code} value={code}>
+                        {name}
+                      </s-option>
+                    ))}
+                  </s-select>
+                </>
+              ) : null}
               <s-button
                 type="submit"
                 variant="primary"
@@ -269,29 +339,38 @@ export default function Visibility() {
                 <s-table-header />
               </s-table-header-row>
               <s-table-body>
-                {prompts.map((p: { id: string; text: string }) => (
-                  <s-table-row key={p.id}>
-                    <s-table-cell>{p.text}</s-table-cell>
-                    {engines.map((e) => (
-                      <s-table-cell key={e.key}>
-                        <ResultBadge result={resultFor(p.id, e.key)} />
+                {prompts.map(
+                  (p: { id: string; text: string; market: string }) => (
+                    <s-table-row key={p.id}>
+                      <s-table-cell>
+                        <s-stack direction="block" gap="small-300">
+                          <s-text>{p.text}</s-text>
+                          {p.market !== "Default" ? (
+                            <s-text color="subdued">{p.market}</s-text>
+                          ) : null}
+                        </s-stack>
                       </s-table-cell>
-                    ))}
-                    <s-table-cell>
-                      <Form method="post">
-                        <input type="hidden" name="intent" value="remove" />
-                        <input type="hidden" name="promptId" value={p.id} />
-                        <s-button
-                          type="submit"
-                          variant="tertiary"
-                          tone="critical"
-                        >
-                          Remove
-                        </s-button>
-                      </Form>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
+                      {engines.map((e) => (
+                        <s-table-cell key={e.key}>
+                          <ResultBadge result={resultFor(p.id, e.key)} />
+                        </s-table-cell>
+                      ))}
+                      <s-table-cell>
+                        <Form method="post">
+                          <input type="hidden" name="intent" value="remove" />
+                          <input type="hidden" name="promptId" value={p.id} />
+                          <s-button
+                            type="submit"
+                            variant="tertiary"
+                            tone="critical"
+                          >
+                            Remove
+                          </s-button>
+                        </Form>
+                      </s-table-cell>
+                    </s-table-row>
+                  ),
+                )}
               </s-table-body>
             </s-table>
           )}

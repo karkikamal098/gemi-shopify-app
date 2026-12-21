@@ -1,3 +1,4 @@
+import { marketInstruction, type Market } from "../markets";
 // AI engines Gemi can ask, and how to read each one's answer.
 // Pure: request bodies and response parsing only. The network calls are in
 // engines.server.ts. Each engine switches on when its API key is set.
@@ -52,8 +53,25 @@ export interface EngineAnswer {
 // Shoppers' questions are asked as-is; web search is on so answers reflect
 // what each assistant shows real users today.
 
-export function openaiRequest(model: string, prompt: string) {
-  return { model, input: prompt, tools: [{ type: "web_search" }] };
+export function openaiRequest(
+  model: string,
+  prompt: string,
+  market?: Market | null,
+) {
+  const instruction = marketInstruction(market);
+  return {
+    model,
+    input: prompt,
+    tools: [
+      market?.country
+        ? {
+            type: "web_search",
+            user_location: { type: "approximate", country: market.country },
+          }
+        : { type: "web_search" },
+    ],
+    ...(instruction ? { instructions: instruction } : {}),
+  };
 }
 
 export function parseOpenai(body: unknown): EngineAnswer {
@@ -77,10 +95,14 @@ export function parseOpenai(body: unknown): EngineAnswer {
   return { text: texts.join("\n"), citations: unique(citations) };
 }
 
-export function geminiRequest(prompt: string) {
+export function geminiRequest(prompt: string, market?: Market | null) {
+  const instruction = marketInstruction(market);
   return {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],
+    ...(instruction
+      ? { systemInstruction: { parts: [{ text: instruction }] } }
+      : {}),
   };
 }
 
@@ -100,8 +122,22 @@ export function parseGemini(body: unknown): EngineAnswer {
   return { text, citations: unique(citations) };
 }
 
-export function perplexityRequest(model: string, prompt: string) {
-  return { model, messages: [{ role: "user", content: prompt }] };
+export function perplexityRequest(
+  model: string,
+  prompt: string,
+  market?: Market | null,
+) {
+  const instruction = marketInstruction(market);
+  return {
+    model,
+    messages: [
+      ...(instruction ? [{ role: "system", content: instruction }] : []),
+      { role: "user", content: prompt },
+    ],
+    ...(market?.country
+      ? { web_search_options: { user_location: { country: market.country } } }
+      : {}),
+  };
 }
 
 export function parsePerplexity(body: unknown): EngineAnswer {
@@ -120,12 +156,27 @@ export function parsePerplexity(body: unknown): EngineAnswer {
   return { text, citations: unique(citations) };
 }
 
-export function anthropicRequest(model: string, prompt: string) {
+export function anthropicRequest(
+  model: string,
+  prompt: string,
+  market?: Market | null,
+) {
+  const instruction = marketInstruction(market);
   return {
     model,
     max_tokens: 1500,
+    ...(instruction ? { system: instruction } : {}),
     messages: [{ role: "user", content: prompt }],
-    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+    tools: [
+      {
+        type: "web_search_20250305",
+        name: "web_search",
+        max_uses: 3,
+        ...(market?.country
+          ? { user_location: { type: "approximate", country: market.country } }
+          : {}),
+      },
+    ],
   };
 }
 

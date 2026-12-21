@@ -85,6 +85,9 @@ export async function handleShopRedact(
     db.visibilityResult.deleteMany({ where: { shop } }),
     db.trackedPrompt.deleteMany({ where: { shop } }),
     db.productFix.deleteMany({ where: { shop } }),
+    db.accuracyIssue.deleteMany({ where: { shop } }),
+    db.contentDraft.deleteMany({ where: { shop } }),
+    db.productFeed.deleteMany({ where: { shop } }),
     db.fixDraftUsage.deleteMany({ where: { shop } }),
     db.shop.deleteMany({ where: { shop } }),
     // Add every new per-shop table here as Gemi grows.

@@ -27,6 +27,8 @@ import {
   scheduleShop,
 } from "../app/lib/visibility/visibility.server";
 import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
+import { draftContent } from "../app/lib/content/content.server";
+import { feedShops, startFeedBuild } from "../app/lib/feed/feed.server";
 
 // Jobs from many stores share this pool. Shopify's rate limit is per store, so
 // running several stores in parallel is safe; one store's big job only ever
@@ -72,6 +74,28 @@ async function handle(job: Job) {
       );
       return { queued: shops.length };
     }
+    case "feedBuild":
+      return startFeedBuild(job.data.shop);
+    case "feedAll": {
+      // Rebuild every Pro store's ChatGPT feed, spread over 2 hours.
+      const shops = await feedShops();
+      const spreadMs = 2 * 3600_000;
+      await Promise.all(
+        shops.map((shop) =>
+          addCatalogJob(
+            "feedBuild",
+            { shop },
+            {
+              jobId: jobId("feed", shop, new Date().toISOString().slice(0, 10)),
+              delay: Math.floor(Math.random() * spreadMs),
+              removeOnComplete: true,
+              removeOnFail: true,
+            },
+          ),
+        ),
+      );
+      return { queued: shops.length };
+    }
     case "visibilityAll": {
       const shops = await activeShops();
       for (const shop of shops) await scheduleShop(shop);
@@ -88,6 +112,13 @@ async function main() {
     "reconcile-nightly",
     { pattern: "17 3 * * *" },
     { name: "reconcileAll", data: {} },
+  );
+
+  // ChatGPT feeds are rebuilt nightly at 05:23 UTC, after reconciliation.
+  await catalogQueue().upsertJobScheduler(
+    "feed-nightly",
+    { pattern: "23 5 * * *" },
+    { name: "feedAll", data: {} },
   );
 
   // AI visibility runs once a day at 04:41 UTC (spread over 6 hours per store).
@@ -120,8 +151,13 @@ async function main() {
   // AI product fix drafts: also rate limited, separately from visibility.
   const fixWorker = new Worker(
     FIX_QUEUE,
-    async (job: Job) =>
-      draftFix(job.data, job.attemptsMade + 1 >= (job.opts.attempts ?? 1)),
+    async (job: Job) => {
+      const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
+      // Content studio drafts share this queue and its rate limit.
+      return job.name === "content"
+        ? draftContent(job.data, lastAttempt)
+        : draftFix(job.data, lastAttempt);
+    },
     {
       connection: redisConnection(),
       concurrency: Number(process.env.AI_FIX_CONCURRENCY || 3),

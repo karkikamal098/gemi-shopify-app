@@ -1,3 +1,4 @@
+import { policyFacts } from "../accuracy/accuracy";
 import db from "../../db.server";
 import { unauthenticated } from "../../shopify.server";
 import { shopifyGraphql } from "../shopify-graphql.server";
@@ -38,7 +39,11 @@ function parseThemeJson(content: string): unknown {
 export async function runStoreCheck(shop: string) {
   const { admin } = await unauthenticated.admin(shop);
   const data = await shopifyGraphql<{
-    shop: { name: string; primaryDomain: { url: string } };
+    shop: {
+      name: string;
+      primaryDomain: { url: string };
+      shopPolicies: { type: string; body: string }[];
+    };
     onlineStore: { passwordProtection: { enabled: boolean } };
     themes: {
       nodes: {
@@ -49,7 +54,7 @@ export async function runStoreCheck(shop: string) {
     admin,
     `#graphql
       query GemiStoreCheck {
-        shop { name primaryDomain { url } }
+        shop { name primaryDomain { url } shopPolicies { type body } }
         onlineStore { passwordProtection { enabled } }
         themes(first: 1, roles: [MAIN]) {
           nodes {
@@ -124,8 +129,23 @@ export async function runStoreCheck(shop: string) {
     }
   }
 
+  // Refund and shipping policy facts, for Accuracy Guard.
+  const policyBody = (type: string) =>
+    data.shop.shopPolicies.find((p) => p.type === type)?.body ?? null;
+  const policy = policyFacts(
+    policyBody("REFUND_POLICY"),
+    policyBody("SHIPPING_POLICY"),
+  );
+
   const result = {
     checkedAt: new Date(),
+    returnsAccepted: policy.returnsAccepted,
+    returnDays: policy.returnDays,
+    freeReturns: policy.freeReturns,
+    freeShipping: policy.freeShipping,
+    freeShippingMin: policy.freeShippingMin,
+    hasRefundPolicy: policy.hasRefundPolicy,
+    hasShippingPolicy: policy.hasShippingPolicy,
     primaryUrl,
     passwordProtected,
     blockedAiBots,

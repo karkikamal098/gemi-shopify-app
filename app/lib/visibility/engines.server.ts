@@ -1,3 +1,4 @@
+import type { Market } from "../markets";
 import {
   ENGINES,
   anthropicRequest,
@@ -63,6 +64,7 @@ export async function postJson(
 export async function askEngine(
   key: EngineKey,
   prompt: string,
+  market?: Market | null,
 ): Promise<EngineAnswer> {
   const engine = ENGINES.find((e) => e.key === key);
   if (!engine) throw new Error(`Unknown engine ${key}`);
@@ -76,7 +78,7 @@ export async function askEngine(
         await postJson(
           "https://api.openai.com/v1/responses",
           { Authorization: `Bearer ${apiKey}` },
-          openaiRequest(model, prompt),
+          openaiRequest(model, prompt, market),
         ),
       );
     case "gemini":
@@ -84,7 +86,7 @@ export async function askEngine(
         await postJson(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
           { "x-goog-api-key": apiKey },
-          geminiRequest(prompt),
+          geminiRequest(prompt, market),
         ),
       );
     case "perplexity":
@@ -92,7 +94,7 @@ export async function askEngine(
         await postJson(
           "https://api.perplexity.ai/chat/completions",
           { Authorization: `Bearer ${apiKey}` },
-          perplexityRequest(model, prompt),
+          perplexityRequest(model, prompt, market),
         ),
       );
     case "claude":
@@ -100,7 +102,7 @@ export async function askEngine(
         await postJson(
           "https://api.anthropic.com/v1/messages",
           { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-          anthropicRequest(model, prompt),
+          anthropicRequest(model, prompt, market),
         ),
       );
   }

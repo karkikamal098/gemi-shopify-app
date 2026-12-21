@@ -1,11 +1,14 @@
 import { Queue } from "bullmq";
 
+import { checkAccuracy } from "../accuracy/accuracy.server";
+import { hasMarket, type Market } from "../markets";
 import db from "../../db.server";
 import { redisConnection, jobId } from "../queue.server";
 import {
   PLAN_LIMITS,
   TRIAL_PROMPT_LIMIT,
   isPlanName,
+  planHasFeature,
   type PlanLimits,
 } from "../plans";
 import { analyzeAnswer, type Brand } from "./analyze";
@@ -40,6 +43,7 @@ export function visibilityQueue(): Queue {
 
 export interface ShopLimits extends PlanLimits {
   inTrial: boolean;
+  markets: boolean; // may track other markets and languages (Pro)
 }
 
 export async function limitsFor(shop: string): Promise<ShopLimits | null> {
@@ -59,6 +63,7 @@ export async function limitsFor(shop: string): Promise<ShopLimits | null> {
       ? Math.min(base.prompts, TRIAL_PROMPT_LIMIT)
       : base.prompts,
     inTrial,
+    markets: planHasFeature(plan, "markets"),
   };
 }
 
@@ -78,6 +83,7 @@ export type AddPromptResult = { ok: true } | { ok: false; error: string };
 export async function addPrompt(
   shop: string,
   rawText: string,
+  rawMarket: Market = { country: null, language: null },
 ): Promise<AddPromptResult> {
   const text = rawText.replace(/\s+/g, " ").trim();
   if (text.length < MIN_PROMPT_LENGTH)
@@ -90,6 +96,13 @@ export async function addPrompt(
 
   const limits = await limitsFor(shop);
   if (!limits) return { ok: false, error: "Choose a plan to track prompts." };
+  if (hasMarket(rawMarket) && !limits.markets) {
+    return {
+      ok: false,
+      error: "Tracking other markets and languages is part of the Pro plan.",
+    };
+  }
+  const market = limits.markets ? rawMarket : { country: null, language: null };
   const count = await db.trackedPrompt.count({ where: { shop, active: true } });
   if (count >= limits.prompts) {
     return {
@@ -100,12 +113,23 @@ export async function addPrompt(
     };
   }
   const duplicate = await db.trackedPrompt.findFirst({
-    where: { shop, active: true, text: { equals: text, mode: "insensitive" } },
+    where: {
+      shop,
+      active: true,
+      text: { equals: text, mode: "insensitive" },
+      country: market.country,
+      language: market.language,
+    },
   });
   if (duplicate)
-    return { ok: false, error: "You're already tracking that prompt." };
+    return {
+      ok: false,
+      error: "You're already tracking that prompt in this market.",
+    };
 
-  const prompt = await db.trackedPrompt.create({ data: { shop, text } });
+  const prompt = await db.trackedPrompt.create({
+    data: { shop, text, country: market.country, language: market.language },
+  });
   // First result right away, so the merchant sees something today.
   await queueRuns(shop, [prompt.id], enginesFor(limits), 0);
   return { ok: true };
@@ -198,12 +222,15 @@ export async function runPrompt(
   if (!prompt) return; // removed since it was queued
 
   try {
-    const answer = await askEngine(engine, prompt.text);
-    const analysis = analyzeAnswer(
-      answer.text,
-      answer.citations,
-      await brandFor(shop),
+    // Markets are Pro only: after a downgrade, prompts run without one.
+    const markets = (await limitsFor(shop))?.markets ?? false;
+    const answer = await askEngine(
+      engine,
+      prompt.text,
+      markets ? { country: prompt.country, language: prompt.language } : null,
     );
+    const brand = await brandFor(shop);
+    const analysis = analyzeAnswer(answer.text, answer.citations, brand);
     await db.visibilityResult.create({
       data: {
         shop,
@@ -217,6 +244,12 @@ export async function runPrompt(
         excerpt: analysis.excerpt,
       },
     });
+    // Accuracy Guard (Growth and Pro). A failure here never fails the run.
+    try {
+      await checkAccuracy(shop, promptId, engine, answer.text, brand);
+    } catch (error) {
+      console.error("[accuracy] check failed:", error);
+    }
   } catch (error) {
     // Rate limits and outages: let the queue retry with backoff. Never record
     // them as "not mentioned" (checklist item 38).
@@ -316,6 +349,48 @@ export async function engineSummaries(shop: string): Promise<EngineSummary[]> {
   return rows.map((r) => ({
     engine: r.engine,
     label: ENGINES.find((e) => e.key === r.engine)?.label ?? r.engine,
+    runs: Number(r.runs),
+    mentions: Number(r.mentions),
+    mentionRate: r.runs
+      ? Math.round((100 * Number(r.mentions)) / Number(r.runs))
+      : 0,
+  }));
+}
+
+export interface MarketSummary {
+  country: string | null;
+  language: string | null;
+  prompts: number;
+  runs: number;
+  mentions: number;
+  mentionRate: number;
+}
+
+/** Mention rate per market (country and language), last 30 days. */
+export async function marketSummaries(shop: string): Promise<MarketSummary[]> {
+  const rows = (await db.$queryRawUnsafe(
+    `SELECT p."country", p."language",
+            count(DISTINCT p."id")::int AS prompts,
+            count(r."id")::int AS runs,
+            count(r."id") FILTER (WHERE r."mentioned")::int AS mentions
+       FROM "TrackedPrompt" p
+       LEFT JOIN "VisibilityResult" r
+         ON r."promptId" = p."id" AND r."error" IS NULL AND r."ranAt" >= now() - interval '30 days'
+      WHERE p."shop" = $1 AND p."active"
+      GROUP BY p."country", p."language"
+      ORDER BY prompts DESC`,
+    shop,
+  )) as {
+    country: string | null;
+    language: string | null;
+    prompts: number;
+    runs: number;
+    mentions: number;
+  }[];
+  return rows.map((r) => ({
+    country: r.country,
+    language: r.language,
+    prompts: Number(r.prompts),
     runs: Number(r.runs),
     mentions: Number(r.mentions),
     mentionRate: r.runs

@@ -16,7 +16,7 @@ export interface Analysis {
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function brandPattern(brand: Brand): RegExp | null {
+export function brandPattern(brand: Brand): RegExp | null {
   const terms = [
     ...brand.names.map((n) => n.trim()).filter((n) => n.length >= 3),
     ...brand.domains.map((d) => d.replace(/^www\./, "")),

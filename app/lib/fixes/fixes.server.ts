@@ -37,7 +37,7 @@ export interface FixJobData {
 }
 
 let queue: Queue | undefined;
-function fixQueue(): Queue {
+export function fixQueue(): Queue {
   if (!queue) {
     queue = new Queue(FIX_QUEUE, {
       connection: redisConnection(),

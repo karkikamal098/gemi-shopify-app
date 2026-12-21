@@ -15,10 +15,13 @@ application_url = "https://shopify.dev/apps/default-app-home"
 # read_customer_events: the AI traffic pixel (visits and order totals from AI
 # assistants; no customer data is stored). write_products: apply AI product
 # fixes (description, page title, meta description) the merchant approved.
-# write_files: apply approved image alt text (fileUpdate). Add read_orders
+# write_files: apply approved image alt text (fileUpdate).
+# read_legal_policies: refund/shipping policies for the ChatGPT feed and
+# Accuracy Guard. write_content: Content studio creates the FAQ pages and
+# blog posts the merchant approved. Add read_orders
 # (protected customer data, needs approval) only if revenue attribution
 # moves from the pixel to orders.
-scopes = "read_products,write_products,write_files,read_themes,write_app_proxy,write_pixels,read_customer_events"
+scopes = "read_products,write_products,write_files,read_themes,write_app_proxy,write_pixels,read_customer_events,read_legal_policies,write_content"
 
 [app_proxy]
 # https://<store>/apps/gemi/... is forwarded to /proxy/... on the app server.

@@ -159,6 +159,15 @@ model StoreCheck {
   schemaEmbedEnabled     Boolean?
   themeProductSchema     Boolean? // the theme itself outputs Product JSON-LD
   indexNowKeyReachable   Boolean?
+  // Refund and shipping policy facts, read from the store's policies, for
+  // Accuracy Guard.
+  returnsAccepted        Boolean?
+  returnDays             Int?
+  freeReturns            Boolean?
+  freeShipping           String? // always | threshold | null
+  freeShippingMin        Decimal? @db.Decimal(14, 2)
+  hasRefundPolicy        Boolean  @default(false)
+  hasShippingPolicy      Boolean  @default(false)
   error                  String?
 }
 
@@ -188,6 +197,8 @@ model TrackedPrompt {
   id        String   @id @default(cuid())
   shop      String
   text      String
+  country   String? // market (Pro): ISO country the AI is asked from
+  language  String? // market (Pro): ISO language the AI answers in
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
@@ -244,5 +255,71 @@ model FixDraftUsage {
   checkKey   String
   createdAt  DateTime @default(now())
 
+  @@index([shop, createdAt])
+}
+
+// ChatGPT product feed (Pro): the latest built file per store, gzipped JSONL
+// in OpenAI's product feed format. Served at /feed/<token>.jsonl.
+model ProductFeed {
+  shop        String    @id
+  token       String    @unique // secret part of the public feed URL
+  status      String // NEVER | BUILDING | READY | FAILED
+  rows        Int       @default(0)
+  products    Int       @default(0)
+  skipped     Int       @default(0)
+  bytes       Int       @default(0)
+  data        Bytes? // gzipped JSONL
+  error       String?
+  generatedAt DateTime?
+  startedAt   DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+// Accuracy Guard: a wrong or unsupported claim about the store in an AI
+// answer. One row per prompt, assistant and claim; it closes by itself when a
+// later answer to the same prompt no longer makes the claim.
+model AccuracyIssue {
+  id           String    @id @default(cuid())
+  shop         String
+  fingerprint  String
+  promptId     String
+  engine       String
+  kind         String // PRICE | STOCK | RETURNS | SHIPPING
+  severity     String // WRONG | UNVERIFIED
+  productGid   String?
+  productTitle String?
+  claim        String // the sentence from the AI answer
+  expected     String // what the store's data says
+  status       String // OPEN | RESOLVED | DISMISSED
+  seenCount    Int       @default(1)
+  firstSeenAt  DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  resolvedAt   DateTime?
+
+  @@unique([shop, fingerprint])
+  @@index([shop, status])
+}
+
+// Content studio (Growth and Pro): AI drafts of FAQ pages and buying guides.
+// Published to the store only when the merchant clicks Publish.
+model ContentDraft {
+  id              String    @id @default(cuid())
+  shop            String
+  kind            String // FAQ | GUIDE
+  topic           String
+  notes           String    @default("")
+  status          String // DRAFTING | READY | PUBLISHED | FAILED | DISMISSED
+  title           String    @default("")
+  bodyHtml        String    @default("")
+  metaDescription String    @default("")
+  error           String?
+  model           String?
+  resourceGid     String? // the Page or Article created in Shopify
+  visible         Boolean   @default(false) // published visible, or saved hidden
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  publishedAt     DateTime?
+
+  @@index([shop, status])
   @@index([shop, createdAt])
 }

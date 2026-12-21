@@ -72,6 +72,28 @@ Built on Shopify's official React Router app template.
 - Monthly allowance per plan: trial 20, Starter 100, Growth 500, Pro 2,000 products
 - Needs `write_products` and `write_files` (alt text through `fileUpdate`)
 
+**ChatGPT product feed (Pro)**
+
+- One row per variant in OpenAI's product feed format (JSONL): title, plain-text description, link, brand, seller, images, price and sale price, availability, options, ratings and return policy
+- Built from its own bulk export, streamed and gzipped; rebuilt nightly at 05:23 UTC and on demand (once an hour)
+- Served at `/feed/<secret token>.jsonl`; the merchant can replace the address; stops when the store leaves Pro or uninstalls
+
+**Accuracy Guard (Growth and Pro)**
+
+- After each AI visibility run, finds sentences that name the store or its products and checks prices, stock, return windows, free returns and free shipping against the catalog and the store's own policies
+- "Wrong" when the answer contradicts the store, "Check" when it promises something the policy doesn't say; silent when Gemi can't tell (another currency, no policy)
+- Issues close by themselves when the next answer stops repeating them
+
+**Content studio (Growth and Pro)**
+
+- AI drafts FAQ pages and buying guides from the store's products and policies (never invents prices or promises); 20 a month on Growth, 60 on Pro, 3 in the trial
+- Merchant edits (simple text with ## headings and - bullets), then Publish or Save hidden; FAQ becomes a page, a guide becomes a blog post (a "Guides" blog is created if there is none)
+
+**Markets and languages (Pro)**
+
+- Each tracked prompt can have a country and a language; ChatGPT, Claude and Perplexity get the country as their web search location, and every assistant is told the language
+- AI visibility shows mention rates by market
+
 **Plans page** marks features that aren't built yet as "Coming soon" (keep the App Store listing in line with it).
 
 ## Requirements

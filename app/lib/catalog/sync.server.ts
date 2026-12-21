@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 
 import db from "../../db.server";
+import { buildFeedFromBulk, failFeed } from "../feed/feed.server";
 import { unauthenticated } from "../../shopify.server";
 import { shopifyGraphql, type AdminClient } from "../shopify-graphql.server";
 import {
@@ -184,6 +185,41 @@ export async function pollBulkOperation(shop: string, syncId: string) {
     return;
   }
 
+  if (op.status === "COMPLETED" && sync.kind === "FEED") {
+    // The ChatGPT feed's export, not a catalog sync.
+    const claimed = await db.catalogSync.updateMany({
+      where: { id: syncId, status: "RUNNING" },
+      data: { status: "PROCESSING", objectCount },
+    });
+    if (claimed.count === 0) return;
+    try {
+      const built = await buildFeedFromBulk(shop, op.url);
+      await db.catalogSync.update({
+        where: { id: syncId },
+        data: {
+          status: "COMPLETED",
+          productsSynced: built.products,
+          finishedAt: new Date(),
+        },
+      });
+    } catch (error) {
+      await db.catalogSync.update({
+        where: { id: syncId },
+        data: {
+          status: "FAILED",
+          error: String(error).slice(0, 500),
+          finishedAt: new Date(),
+        },
+      });
+      await failFeed(
+        shop,
+        "Building the feed failed. It will try again tonight.",
+      );
+      throw error;
+    }
+    return;
+  }
+
   if (op.status === "COMPLETED") {
     // Only one caller (timer or webhook) gets to process the file.
     const claimed = await db.catalogSync.updateMany({
@@ -226,6 +262,13 @@ export async function pollBulkOperation(shop: string, syncId: string) {
       finishedAt: new Date(),
     },
   });
+  if (sync.kind === "FEED") {
+    await failFeed(
+      shop,
+      `Shopify's export ${op.status.toLowerCase()}. It will try again tonight.`,
+    );
+    return;
+  }
   const retryable =
     op.status === "CANCELED" ||
     (op.errorCode && RETRYABLE_BULK_ERRORS.has(op.errorCode));
