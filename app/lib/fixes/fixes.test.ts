@@ -3,6 +3,9 @@ import {
   buildDraftPrompt,
   cleanLine,
   draftValues,
+  editableToHtml,
+  htmlToEditable,
+  sameFieldValue,
   fieldForCheck,
   htmlToText,
   parseJsonReply,
@@ -151,8 +154,6 @@ describe("draftValues", () => {
   });
 });
 
-import { editableToHtml, htmlToEditable } from "./fixes";
-
 describe("editable description text", () => {
   const html =
     "<p>A hand-glazed dripper &amp; stand.</p><ul><li><strong>Fits</strong> most mugs</li><li>Makes 1–2 cups</li></ul><p>Dishwasher safe.</p>";
@@ -175,5 +176,21 @@ describe("editable description text", () => {
     expect(htmlToEditable(editableToHtml(htmlToEditable(html)))).toBe(
       htmlToEditable(html),
     );
+  });
+});
+
+describe("sameFieldValue", () => {
+  it("ignores HTML reformatting for descriptions only", () => {
+    expect(
+      sameFieldValue(
+        "DESCRIPTION",
+        "<p>A dripper.</p>",
+        "<p>\n  A dripper.\n</p>",
+      ),
+    ).toBe(true);
+    expect(
+      sameFieldValue("DESCRIPTION", "<p>A dripper.</p>", "<p>A kettle.</p>"),
+    ).toBe(false);
+    expect(sameFieldValue("SEO_TITLE", " Dripper ", "Dripper")).toBe(true);
   });
 });

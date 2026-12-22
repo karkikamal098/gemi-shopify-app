@@ -323,3 +323,9 @@ export function editableToHtml(text: string): string {
     })
     .join("");
 }
+
+/** Same value for undo purposes (Shopify may reformat HTML slightly). */
+export function sameFieldValue(field: string, a: string, b: string): boolean {
+  if (field === "DESCRIPTION") return htmlToText(a) === htmlToText(b);
+  return a.trim() === b.trim();
+}

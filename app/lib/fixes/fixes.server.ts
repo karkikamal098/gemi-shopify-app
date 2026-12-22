@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Queue } from "bullmq";
 
 import db from "../../db.server";
@@ -13,6 +15,7 @@ import {
   MAX_LENGTH,
   cleanLine,
   editableToHtml,
+  sameFieldValue,
   sanitizeDescriptionHtml,
   buildDraftPrompt,
   draftValues,
@@ -469,11 +472,94 @@ export type ApplyResult = { ok: true } | { ok: false; error: string };
  * Writes one draft to the store, after the merchant clicked Apply. The
  * merchant may have edited the text first.
  */
+interface FixTarget {
+  field: string;
+  productGid: string;
+  mediaGid: string | null;
+}
+
+const LIVE_PRODUCT = `#graphql
+  query GemiFixLiveProduct($id: ID!) {
+    product(id: $id) { descriptionHtml seo { title description } }
+  }`;
+
+const LIVE_IMAGE = `#graphql
+  query GemiFixLiveImage($id: ID!) {
+    node(id: $id) { ... on MediaImage { alt } }
+  }`;
+
+/** The field's value in Shopify right now, or null if the product or image is gone. */
+async function readLiveValue(
+  admin: AdminClient,
+  fix: FixTarget,
+): Promise<string | null> {
+  if (fix.field === "ALT_TEXT") {
+    if (!fix.mediaGid) return null;
+    const { node } = await shopifyGraphql<{
+      node: { alt?: string | null } | null;
+    }>(admin, LIVE_IMAGE, {
+      id: fix.mediaGid,
+    });
+    return node ? (node.alt ?? "") : null;
+  }
+  const { product } = await shopifyGraphql<{
+    product: {
+      descriptionHtml: string;
+      seo: { title: string | null; description: string | null };
+    } | null;
+  }>(admin, LIVE_PRODUCT, { id: fix.productGid });
+  if (!product) return null;
+  if (fix.field === "DESCRIPTION") return product.descriptionHtml ?? "";
+  if (fix.field === "SEO_TITLE") return product.seo.title ?? "";
+  return product.seo.description ?? "";
+}
+
+/** Writes one field; returns Shopify's error messages (empty when it worked). */
+async function writeValue(
+  admin: AdminClient,
+  fix: FixTarget,
+  value: string,
+): Promise<string[]> {
+  if (fix.field === "ALT_TEXT") {
+    if (!fix.mediaGid) return ["This draft has no image."];
+    const result = await shopifyGraphql<{
+      fileUpdate: { userErrors: { message: string }[] };
+    }>(admin, FILE_UPDATE, {
+      files: [{ id: fix.mediaGid, alt: value }],
+    });
+    return result.fileUpdate.userErrors.map((e) => e.message);
+  }
+  const product: Record<string, unknown> = { id: fix.productGid };
+  if (fix.field === "DESCRIPTION") product.descriptionHtml = value;
+  if (fix.field === "SEO_TITLE") product.seo = { title: value };
+  if (fix.field === "SEO_DESCRIPTION") product.seo = { description: value };
+  const result = await shopifyGraphql<{
+    productUpdate: { userErrors: { message: string }[] };
+  }>(admin, PRODUCT_UPDATE, {
+    product,
+  });
+  return result.productUpdate.userErrors.map((e) => e.message);
+}
+
+async function resync(shop: string, productGid: string) {
+  try {
+    await syncOneProduct(shop, productGid);
+  } catch (error) {
+    console.error("[fixes] resync failed:", error);
+  }
+}
+
+/**
+ * Writes one draft to the store, after the merchant clicked Apply. The
+ * merchant may have edited the text first. The field's current value is saved
+ * first so the change can be undone; if it can't be read, nothing is applied.
+ */
 export async function applyFix(
   admin: AdminClient,
   shop: string,
   fixId: string,
   editedValue?: string,
+  batchId?: string,
 ): Promise<ApplyResult> {
   const fix = await db.productFix.findFirst({
     where: { id: fixId, shop, status: "PENDING" },
@@ -495,52 +581,38 @@ export async function applyFix(
     value = cleanLine(value, MAX_LENGTH[field]);
   }
 
-  let errors: { message: string }[] = [];
-  if (field === "ALT_TEXT") {
-    if (!fix.mediaGid) return { ok: false, error: "This draft has no image." };
-    const result = await shopifyGraphql<{
-      fileUpdate: { userErrors: { message: string }[] };
-    }>(admin, FILE_UPDATE, {
-      files: [{ id: fix.mediaGid, alt: value }],
-    });
-    errors = result.fileUpdate.userErrors;
-  } else {
-    const product: Record<string, unknown> = { id: fix.productGid };
-    if (field === "DESCRIPTION") product.descriptionHtml = value;
-    if (field === "SEO_TITLE") product.seo = { title: value };
-    if (field === "SEO_DESCRIPTION") product.seo = { description: value };
-    const result = await shopifyGraphql<{
-      productUpdate: { userErrors: { message: string }[] };
-    }>(admin, PRODUCT_UPDATE, {
-      product,
-    });
-    errors = result.productUpdate.userErrors;
+  const previousValue = await readLiveValue(admin, fix);
+  if (previousValue === null) {
+    return {
+      ok: false,
+      error: "This product or image no longer exists in Shopify.",
+    };
   }
 
-  if (errors.length > 0) {
-    const message = errors.map((e) => e.message).join(" ");
-    return { ok: false, error: `Shopify didn't accept the change: ${message}` };
-  }
+  const errors = await writeValue(admin, fix, value);
+  if (errors.length > 0)
+    return {
+      ok: false,
+      error: `Shopify didn't accept the change: ${errors.join(" ")}`,
+    };
 
   await db.productFix.update({
     where: { id: fix.id },
     data: {
       status: "APPLIED",
       suggestion: value,
+      previousValue,
+      batchId: batchId ?? null,
       appliedAt: new Date(),
       error: null,
     },
   });
   // Refresh this product now so the score and the list update straight away.
-  try {
-    await syncOneProduct(shop, fix.productGid);
-  } catch (error) {
-    console.error("[fixes] resync after apply failed:", error);
-  }
+  await resync(shop, fix.productGid);
   return { ok: true };
 }
 
-/** Applies every draft waiting for review for one issue (up to 50 at a time). */
+/** Applies every draft waiting for review for one issue (up to 50 at a time), as one undoable batch. */
 export async function applyAllFixes(
   admin: AdminClient,
   shop: string,
@@ -552,15 +624,137 @@ export async function applyAllFixes(
     orderBy: { createdAt: "asc" },
     take: 50,
   });
+  const batchId = randomUUID();
   let applied = 0;
   const errors: string[] = [];
   for (const fix of pending) {
     // One at a time: shopifyGraphql waits whenever Shopify's rate limit is near.
-    const result = await applyFix(admin, shop, fix.id);
+    const result = await applyFix(admin, shop, fix.id, undefined, batchId);
     if (result.ok) applied++;
     else errors.push(result.error);
   }
   return { applied, failed: errors.length, firstError: errors[0] ?? null };
+}
+
+export type UndoResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Puts back the value the field had before Gemi applied the draft. Refuses if
+ * the field has changed since, so a later edit is never overwritten.
+ */
+export async function undoFix(
+  admin: AdminClient,
+  shop: string,
+  fixId: string,
+): Promise<UndoResult> {
+  const fix = await db.productFix.findFirst({
+    where: { id: fixId, shop, status: "APPLIED" },
+  });
+  if (!fix)
+    return {
+      ok: false,
+      error: "This change was already undone or isn't from Gemi.",
+    };
+  if (fix.previousValue === null) {
+    return {
+      ok: false,
+      error:
+        "Gemi has no saved value for this older change, so it can't be undone here.",
+    };
+  }
+
+  const live = await readLiveValue(admin, fix);
+  if (live === null)
+    return {
+      ok: false,
+      error: `${fix.productTitle}: the product or image no longer exists.`,
+    };
+  if (!sameFieldValue(fix.field, live, fix.suggestion)) {
+    return {
+      ok: false,
+      error: `${fix.productTitle}: this field was changed after Gemi applied it, so undo would overwrite that change. Edit it in Shopify instead.`,
+    };
+  }
+
+  const errors = await writeValue(admin, fix, fix.previousValue);
+  if (errors.length > 0)
+    return {
+      ok: false,
+      error: `${fix.productTitle}: Shopify didn't accept it: ${errors.join(" ")}`,
+    };
+
+  await db.productFix.update({
+    where: { id: fix.id },
+    data: { status: "UNDONE", undoneAt: new Date() },
+  });
+  await resync(shop, fix.productGid);
+  return { ok: true };
+}
+
+/** Undoes every change of one "Apply all" batch that can still be undone. */
+export async function undoBatch(
+  admin: AdminClient,
+  shop: string,
+  batchId: string,
+) {
+  const fixes: { id: string }[] = await db.productFix.findMany({
+    where: { shop, batchId, status: "APPLIED" },
+    select: { id: true },
+  });
+  let undone = 0;
+  const errors: string[] = [];
+  for (const fix of fixes) {
+    const result = await undoFix(admin, shop, fix.id);
+    if (result.ok) undone++;
+    else errors.push(result.error);
+  }
+  return { undone, failed: errors.length, firstError: errors[0] ?? null };
+}
+
+export interface AppliedRow {
+  id: string;
+  productGid: string;
+  productTitle: string;
+  field: string;
+  imageUrl: string | null;
+  suggestion: string;
+  batchId: string | null;
+  appliedAt: Date | null;
+  canUndo: boolean;
+}
+
+/** Changes Gemi applied for one issue in the last 30 days, newest first. */
+export async function listApplied(
+  shop: string,
+  checkKey: string,
+): Promise<AppliedRow[]> {
+  const rows: (Omit<AppliedRow, "canUndo"> & {
+    previousValue: string | null;
+  })[] = await db.productFix.findMany({
+    where: {
+      shop,
+      checkKey,
+      status: "APPLIED",
+      appliedAt: { gte: new Date(Date.now() - 30 * 24 * 3600 * 1000) },
+    },
+    orderBy: { appliedAt: "desc" },
+    take: 100,
+    select: {
+      id: true,
+      productGid: true,
+      productTitle: true,
+      field: true,
+      imageUrl: true,
+      suggestion: true,
+      batchId: true,
+      appliedAt: true,
+      previousValue: true,
+    },
+  });
+  return rows.map(({ previousValue, ...row }) => ({
+    ...row,
+    canUndo: previousValue !== null,
+  }));
 }
 
 export async function dismissFix(shop: string, fixId: string) {

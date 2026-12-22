@@ -111,6 +111,34 @@ Run `/opt/gemi/scripts/backup-db.sh` once by hand to check that it works.
 Backups on the server's own disk don't survive losing the server, so copy them
 somewhere else now and then.
 
+## 7. Monitoring
+
+Set these in `/opt/gemi/.env`, then run `./scripts/deploy.sh`:
+
+- `OPS_TOKEN`: a long random value (`openssl rand -hex 24`). The status page is
+  then at `https://gemi.yourdomain.com/ops/status?token=<OPS_TOKEN>`: queues,
+  failed jobs, AI errors and usage, stores. Add `&format=json` for an uptime
+  monitor. Without `OPS_TOKEN` the page doesn't exist.
+- `ALERT_WEBHOOK_URL`: a Slack or Discord incoming webhook. The worker checks
+  every hour and posts alerts (each one at most every 6 hours), plus a daily
+  summary at 03:47 UTC. If the summary stops arriving, the worker is down.
+
+Shopify shows webhook delivery failures in the Dev Dashboard under the app's
+monitoring page; keep the failure rate under 0.5%.
+
+## 8. Privacy policy and business details
+
+Set `LEGAL_NAME`, `LEGAL_ADDRESS`, `SUPPORT_EMAIL` and `HOSTING_LOCATION` in
+`.env`. The policy is then at `https://gemi.yourdomain.com/privacy`: use that
+address in the App Store listing. If you use Gemini, use a paid API key: the
+policy says AI providers don't train on Gemi's data, which isn't true of
+Google's free tier.
+
+## 9. Load test (before launch)
+
+See `scripts/load-test/README.md`. Run it against a staging deployment and a
+development store, never against production.
+
 ## Updating later
 
 ```bash

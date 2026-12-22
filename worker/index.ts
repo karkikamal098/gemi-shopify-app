@@ -29,6 +29,7 @@ import {
 import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
 import { draftContent } from "../app/lib/content/content.server";
 import { feedShops, startFeedBuild } from "../app/lib/feed/feed.server";
+import { runAlertCheck, sendDailySummary } from "../app/lib/ops/health.server";
 
 // Jobs from many stores share this pool. Shopify's rate limit is per store, so
 // running several stores in parallel is safe; one store's big job only ever
@@ -74,6 +75,10 @@ async function handle(job: Job) {
       );
       return { queued: shops.length };
     }
+    case "opsCheck":
+      return { alerts: (await runAlertCheck()).length };
+    case "opsDaily":
+      return sendDailySummary();
     case "feedBuild":
       return startFeedBuild(job.data.shop);
     case "feedAll": {
@@ -112,6 +117,19 @@ async function main() {
     "reconcile-nightly",
     { pattern: "17 3 * * *" },
     { name: "reconcileAll", data: {} },
+  );
+
+  // Health checks: alerts hourly (each alert at most every 6 hours), and a
+  // daily summary at 03:47 UTC so silence means something is wrong.
+  await catalogQueue().upsertJobScheduler(
+    "ops-hourly",
+    { pattern: "13 * * * *" },
+    { name: "opsCheck", data: {} },
+  );
+  await catalogQueue().upsertJobScheduler(
+    "ops-daily",
+    { pattern: "47 3 * * *" },
+    { name: "opsDaily", data: {} },
   );
 
   // ChatGPT feeds are rebuilt nightly at 05:23 UTC, after reconciliation.

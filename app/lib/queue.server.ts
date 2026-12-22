@@ -17,6 +17,8 @@ export type CatalogJob =
   | { name: "storeCheck"; data: { shop: string } }
   | { name: "indexNowFlush"; data: { shop: string } }
   | { name: "visibilityAll"; data: Record<string, never> }
+  | { name: "opsCheck"; data: Record<string, never> }
+  | { name: "opsDaily"; data: Record<string, never> }
   | { name: "feedBuild"; data: { shop: string } }
   | { name: "feedAll"; data: Record<string, never> };
 

@@ -239,12 +239,18 @@ model ProductFix {
   status       String // PENDING | APPLIED | DISMISSED | FAILED
   error        String?
   model        String? // AI model that wrote it
+  // Undo: the field's value in Shopify right before Gemi applied this draft,
+  // and the "Apply all" batch it was part of.
+  previousValue String?
+  batchId      String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   appliedAt    DateTime?
+  undoneAt     DateTime?
 
   @@index([shop, status, checkKey])
   @@index([shop, productGid])
+  @@index([shop, batchId])
 }
 
 // One row per AI draft job (one product), counted against the monthly allowance.

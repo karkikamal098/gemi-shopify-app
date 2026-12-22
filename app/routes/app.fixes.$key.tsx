@@ -33,8 +33,11 @@ import {
   applyFix,
   dismissFix,
   draftAllowance,
+  listApplied,
   listFixes,
   requestDrafts,
+  undoBatch,
+  undoFix,
 } from "../lib/fixes/fixes.server";
 
 const PAGE_SIZE = MAX_DRAFTS_PER_REQUEST;
@@ -53,10 +56,11 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   );
   const field = fieldForCheck(check.key);
   // Fetch one extra row to know whether there's a next page.
-  const [rows, fixes, allowance] = await Promise.all([
+  const [rows, fixes, allowance, applied] = await Promise.all([
     productsFailing(shop, check.key, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE),
     field ? listFixes(shop, check.key) : Promise.resolve([]),
     field ? draftAllowance(shop) : Promise.resolve(null),
+    field ? listApplied(shop, check.key) : Promise.resolve([]),
   ]);
 
   return {
@@ -80,6 +84,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
       currentText: f.currentValue
         ? htmlToText(f.currentValue).slice(0, 300)
         : null,
+    })),
+    applied: applied.map((a) => ({
+      ...a,
+      text: htmlToText(a.suggestion).slice(0, 160),
     })),
   };
 };
@@ -144,6 +152,32 @@ export const action = async ({
     case "dismiss":
       await dismissFix(shop, String(form.get("fixId")));
       return { ok: true, message: "Draft removed." };
+    case "undo": {
+      const result = await undoFix(admin, shop, String(form.get("fixId")));
+      return result.ok
+        ? {
+            ok: true,
+            message: "Undone. The previous value is back in your store.",
+          }
+        : { ok: false, message: result.error };
+    }
+    case "undoBatch": {
+      const result = await undoBatch(admin, shop, String(form.get("batchId")));
+      if (result.failed && !result.undone) {
+        return {
+          ok: false,
+          message: result.firstError ?? "Nothing could be undone.",
+        };
+      }
+      return {
+        ok: result.failed === 0,
+        message: `${result.undone} ${result.undone === 1 ? "change" : "changes"} undone.${
+          result.failed
+            ? ` ${result.failed} not undone: ${result.firstError}`
+            : ""
+        }`,
+      };
+    }
     default:
       return { ok: false, message: "Unknown action." };
   }
@@ -254,6 +288,7 @@ export default function FixDetail() {
     allowance,
     products,
     fixes,
+    applied,
     page,
     hasNext,
   } = useLoaderData<typeof loader>();
@@ -353,6 +388,91 @@ export default function FixDetail() {
                 <FixCard fix={fix} busy={busy} />
               </s-stack>
             ))}
+          </s-stack>
+        </s-section>
+      ) : null}
+
+      {applied.length > 0 ? (
+        <s-section heading="Applied with Gemi (last 30 days)">
+          <s-stack direction="block" gap="base">
+            <s-text color="subdued">
+              Every change can be undone: Gemi saved what each field said
+              before. Undo stops if the field was changed again since, so later
+              edits are never overwritten.
+            </s-text>
+            {[
+              ...new Set(
+                applied
+                  .map((a) => a.batchId)
+                  .filter((b): b is string => Boolean(b)),
+              ),
+            ]
+              .filter(
+                (batchId) =>
+                  applied.filter((a) => a.batchId === batchId).length > 1,
+              )
+              .map((batchId) => {
+                const items = applied.filter((a) => a.batchId === batchId);
+                return (
+                  <Form method="post" key={batchId}>
+                    <input type="hidden" name="intent" value="undoBatch" />
+                    <input type="hidden" name="batchId" value={batchId} />
+                    <s-stack direction="inline" gap="base" alignItems="center">
+                      <s-text>
+                        “Apply all” on{" "}
+                        {items[0].appliedAt
+                          ? new Date(items[0].appliedAt).toLocaleString()
+                          : "an earlier date"}
+                        : {items.length} changes
+                      </s-text>
+                      <s-button type="submit" disabled={busy}>
+                        Undo all {items.length}
+                      </s-button>
+                    </s-stack>
+                  </Form>
+                );
+              })}
+            <s-table>
+              <s-table-header-row>
+                <s-table-header>Product</s-table-header>
+                <s-table-header>
+                  New {field ? FIELD_LABELS[field].toLowerCase() : "value"}
+                </s-table-header>
+                <s-table-header />
+              </s-table-header-row>
+              <s-table-body>
+                {applied.map((a) => (
+                  <s-table-row key={a.id}>
+                    <s-table-cell>
+                      <s-link
+                        href={productAdminUrl(a.productGid)}
+                        target="_blank"
+                      >
+                        {a.productTitle}
+                      </s-link>
+                    </s-table-cell>
+                    <s-table-cell>
+                      <s-text color="subdued">{a.text}</s-text>
+                    </s-table-cell>
+                    <s-table-cell>
+                      {a.canUndo ? (
+                        <Form method="post">
+                          <input type="hidden" name="intent" value="undo" />
+                          <input type="hidden" name="fixId" value={a.id} />
+                          <s-button
+                            type="submit"
+                            variant="tertiary"
+                            disabled={busy}
+                          >
+                            Undo
+                          </s-button>
+                        </Form>
+                      ) : null}
+                    </s-table-cell>
+                  </s-table-row>
+                ))}
+              </s-table-body>
+            </s-table>
           </s-stack>
         </s-section>
       ) : null}
