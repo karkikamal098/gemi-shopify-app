@@ -23,6 +23,7 @@ import { runStoreCheck } from "../app/lib/readiness/store-check.server";
 import { flushIndexNow } from "../app/lib/indexnow.server";
 import {
   VISIBILITY_QUEUE,
+  addStarterPrompts,
   runPrompt,
   scheduleShop,
 } from "../app/lib/visibility/visibility.server";
@@ -49,9 +50,11 @@ async function handle(job: Job) {
     case "reconcileShop":
       return reconcileShop(job.data.shop);
     case "storeCheck":
-      return (await isShopActive(job.data.shop))
-        ? runStoreCheck(job.data.shop)
-        : null;
+      if (!(await isShopActive(job.data.shop))) return null;
+      await runStoreCheck(job.data.shop);
+      // First scan done: track 3 suggested prompts (once per store).
+      await addStarterPrompts(job.data.shop);
+      return null;
     case "indexNowFlush":
       return (await isShopActive(job.data.shop))
         ? flushIndexNow(job.data.shop)
@@ -156,7 +159,12 @@ async function main() {
   const visibilityWorker = new Worker(
     VISIBILITY_QUEUE,
     async (job: Job) =>
-      runPrompt(job.data.shop, job.data.promptId, job.data.engine),
+      runPrompt(
+        job.data.shop,
+        job.data.promptId,
+        job.data.engine,
+        job.data.mode === "model" ? "model" : "live",
+      ),
     {
       connection: redisConnection(),
       concurrency: Number(process.env.VISIBILITY_CONCURRENCY || 3),

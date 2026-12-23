@@ -25,35 +25,41 @@ export interface PlanInfo {
   features: PlanFeature[];
 }
 
+// Monthly budgets, reset on the 1st of each month (UTC). A "question" is one
+// tracked prompt asked of each assistant on the plan.
 export interface PlanLimits {
   prompts: number; // tracked prompts
-  engines: number; // AI engines checked per prompt
-  runEveryDays: number; // 7 = weekly, 1 = daily
-  aiDrafts: number; // AI product fix drafts (products) per 30 days
-  contentDrafts: number; // Content studio drafts per 30 days (0 = not included)
+  engines: number; // AI assistants each question is asked of
+  modelChecks: number; // model-only questions a month (no web search)
+  liveChecks: number; // live web-search questions a month
+  aiDrafts: number; // AI product fix drafts (products) a month
+  contentDrafts: number; // Content studio drafts a month (0 = not included)
 }
 
 export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
   Starter: {
-    prompts: 15,
+    prompts: 10,
     engines: 3,
-    runEveryDays: 7,
-    aiDrafts: 100,
+    modelChecks: 100,
+    liveChecks: 10,
+    aiDrafts: 50,
     contentDrafts: 0,
   },
   Growth: {
-    prompts: 50,
+    prompts: 25,
     engines: 4,
-    runEveryDays: 1,
-    aiDrafts: 500,
+    modelChecks: 250,
+    liveChecks: 25,
+    aiDrafts: 200,
     contentDrafts: 20,
   },
   Pro: {
-    prompts: 150,
+    prompts: 100,
     engines: 4,
-    runEveryDays: 1,
-    aiDrafts: 2000,
-    contentDrafts: 60,
+    modelChecks: 1000,
+    liveChecks: 75,
+    aiDrafts: 1000,
+    contentDrafts: 80,
   },
 };
 
@@ -76,10 +82,12 @@ export function cheapestPlanWith(feature: GatedFeature): PlanName {
   return PLAN_NAMES.find((plan) => planHasFeature(plan, feature)) ?? PLAN_PRO;
 }
 
-// During the free trial every plan tracks up to this many prompts, so a trial
-// can't run up large AI costs before the first charge.
+// During the free trial every plan is capped at these, so a trial can't run up
+// large AI costs before the first charge.
 export const TRIAL_PROMPT_LIMIT = 5;
-export const TRIAL_DRAFT_LIMIT = 20;
+export const TRIAL_MODEL_CHECK_LIMIT = 50;
+export const TRIAL_LIVE_CHECK_LIMIT = 5;
+export const TRIAL_DRAFT_LIMIT = 10;
 export const TRIAL_CONTENT_LIMIT = 3;
 
 // Keep this text in sync with the App Store listing: a mismatch is a common
@@ -96,23 +104,23 @@ export const PLANS: PlanInfo[] = [
       { text: "llms.txt, agents.md and robots.txt checks" },
       { text: "IndexNow submissions for changed products" },
       { text: "AI traffic and revenue by assistant" },
-      { text: "15 tracked prompts on 3 AI assistants, weekly" },
-      { text: "AI product fixes: 100 product drafts a month" },
+      { text: "10 tracked prompts on 3 AI assistants" },
+      { text: "100 model-only and 10 live web-search questions a month" },
+      { text: "50 AI product drafts a month" },
     ],
   },
   {
     name: PLAN_GROWTH,
     priceUsd: 49,
     popular: true,
-    summary: "For stores that want daily AI visibility tracking",
+    summary: "For stores that want regular AI visibility tracking",
     features: [
       { text: "Everything in Starter" },
-      { text: "50 tracked prompts on all AI assistants, daily" },
-      { text: "500 AI product drafts a month" },
+      { text: "25 tracked prompts on all 4 AI assistants" },
+      { text: "250 model-only and 25 live web-search questions a month" },
+      { text: "200 AI product drafts a month" },
       { text: "Competitors and sources in AI answers" },
-      {
-        text: "Content studio: 20 AI-drafted FAQ pages and buying guides a month",
-      },
+      { text: "Content studio: 20 FAQ pages and buying guides a month" },
       { text: "Accuracy Guard: flags wrong prices and policies in AI answers" },
     ],
   },
@@ -122,11 +130,12 @@ export const PLANS: PlanInfo[] = [
     summary: "For larger catalogs and multiple markets",
     features: [
       { text: "Everything in Growth" },
-      { text: "150 tracked prompts, daily" },
-      { text: "2,000 AI product drafts and 60 content drafts a month" },
-      { text: "Priority support" },
+      { text: "100 tracked prompts on all 4 AI assistants" },
+      { text: "1,000 model-only and 75 live web-search questions a month" },
+      { text: "1,000 AI product drafts and 80 content drafts a month" },
       { text: "Track AI answers in multiple markets and languages" },
       { text: "ChatGPT product feed (OpenAI format)" },
+      { text: "Priority support" },
     ],
   },
 ];

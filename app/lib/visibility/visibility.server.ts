@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { Queue } from "bullmq";
 
 import { checkAccuracy } from "../accuracy/accuracy.server";
@@ -6,13 +8,22 @@ import db from "../../db.server";
 import { redisConnection, jobId } from "../queue.server";
 import {
   PLAN_LIMITS,
+  TRIAL_LIVE_CHECK_LIMIT,
+  TRIAL_MODEL_CHECK_LIMIT,
   TRIAL_PROMPT_LIMIT,
   isPlanName,
   planHasFeature,
   type PlanLimits,
 } from "../plans";
 import { analyzeAnswer, type Brand } from "./analyze";
-import { ENGINES, type EngineKey } from "./engines";
+import {
+  budget,
+  modelIntervalDays,
+  nextReset,
+  periodStart,
+  type Budget,
+} from "./budget";
+import { ENGINES, type CheckMode, type EngineKey } from "./engines";
 import { EngineError, askEngine, configuredEngines } from "./engines.server";
 
 // AI calls cost money and have per-account rate limits, so they run on their
@@ -62,6 +73,12 @@ export async function limitsFor(shop: string): Promise<ShopLimits | null> {
     prompts: inTrial
       ? Math.min(base.prompts, TRIAL_PROMPT_LIMIT)
       : base.prompts,
+    modelChecks: inTrial
+      ? Math.min(base.modelChecks, TRIAL_MODEL_CHECK_LIMIT)
+      : base.modelChecks,
+    liveChecks: inTrial
+      ? Math.min(base.liveChecks, TRIAL_LIVE_CHECK_LIMIT)
+      : base.liveChecks,
     inTrial,
     markets: planHasFeature(plan, "markets"),
   };
@@ -72,6 +89,63 @@ export function enginesFor(limits: PlanLimits): EngineKey[] {
   return configuredEngines()
     .slice(0, limits.engines)
     .map((e) => e.key);
+}
+
+// ---------------------------------------------------------------------------
+// Monthly check budgets
+// ---------------------------------------------------------------------------
+
+export interface CheckBudgets {
+  model: Budget;
+  live: Budget;
+  resetsOn: Date;
+}
+
+export async function checkBudgets(
+  shop: string,
+  limits: ShopLimits,
+): Promise<CheckBudgets> {
+  const since = periodStart();
+  const [model, live] = await Promise.all([
+    db.checkUsage.count({
+      where: { shop, mode: "model", createdAt: { gte: since } },
+    }),
+    db.checkUsage.count({
+      where: { shop, mode: "live", createdAt: { gte: since } },
+    }),
+  ]);
+  return {
+    model: budget(model, limits.modelChecks),
+    live: budget(live, limits.liveChecks),
+    resetsOn: nextReset(),
+  };
+}
+
+/**
+ * Counts questions against the budget before they are queued. A key that was
+ * already used is skipped, so a scheduled run is never counted (or run) twice.
+ * Returns the keys that were new.
+ */
+async function reserveChecks(
+  shop: string,
+  mode: CheckMode,
+  items: { promptId: string; key: string }[],
+): Promise<{ promptId: string; key: string }[]> {
+  if (!items.length) return [];
+  const values: string[] = [];
+  const params: string[] = [];
+  for (const item of items) {
+    const n = params.length;
+    values.push(`($${n + 1}, $${n + 2}, $${n + 3}, $${n + 4}, $${n + 5})`);
+    params.push(randomUUID(), shop, item.promptId, mode, item.key);
+  }
+  return (await db.$queryRawUnsafe(
+    `INSERT INTO "CheckUsage" ("id", "shop", "promptId", "mode", "key")
+     VALUES ${values.join(", ")}
+     ON CONFLICT ("key") DO NOTHING
+     RETURNING "promptId", "key"`,
+    ...params,
+  )) as { promptId: string; key: string }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -130,14 +204,16 @@ export async function addPrompt(
   const prompt = await db.trackedPrompt.create({
     data: { shop, text, country: market.country, language: market.language },
   });
-  // First result right away, so the merchant sees something today.
-  await queueRuns(shop, [prompt.id], enginesFor(limits), 0);
+  // First result right away, so the merchant sees something today: a live
+  // check while the live budget lasts, otherwise a model-only one.
+  await firstCheck(shop, prompt.id, limits);
   return { ok: true };
 }
 
 export async function removePrompt(shop: string, promptId: string) {
   await db.$transaction([
     db.visibilityResult.deleteMany({ where: { shop, promptId } }),
+    // Usage rows stay: a removed prompt's checks still count this month.
     db.trackedPrompt.deleteMany({ where: { shop, id: promptId } }),
   ]);
 }
@@ -175,23 +251,111 @@ export async function suggestPrompts(shop: string): Promise<string[]> {
 
 async function queueRuns(
   shop: string,
-  promptIds: string[],
+  checks: { promptId: string; key: string }[],
   engines: EngineKey[],
+  mode: CheckMode,
   spreadMs: number,
 ) {
-  const day = new Date().toISOString().slice(0, 10);
-  const jobs = promptIds.flatMap((promptId) =>
+  const jobs = checks.flatMap(({ promptId, key }) =>
     engines.map((engine) => ({
       name: "visibilityRun",
-      data: { shop, promptId, engine },
+      data: { shop, promptId, engine, mode },
       opts: {
-        // One run per prompt, engine and day, however often it's queued.
-        jobId: jobId("vis", shop, promptId, engine, day),
+        // One job per counted question and engine, however often it's queued.
+        jobId: jobId("vis", key, engine),
         delay: spreadMs ? Math.floor(Math.random() * spreadMs) : 0,
       },
     })),
   );
   if (jobs.length) await visibilityQueue().addBulk(jobs);
+}
+
+async function firstCheck(shop: string, promptId: string, limits: ShopLimits) {
+  const engines = enginesFor(limits);
+  if (!engines.length) return;
+  const budgets = await checkBudgets(shop, limits);
+  const mode: CheckMode | null =
+    budgets.live.remaining > 0
+      ? "live"
+      : budgets.model.remaining > 0
+        ? "model"
+        : null;
+  if (!mode) return; // both budgets used up: the next month's runs cover it
+  const checks = await reserveChecks(shop, mode, [
+    { promptId, key: `${mode}:${promptId}:first` },
+  ]);
+  await queueRuns(shop, checks, engines, mode, 0);
+}
+
+export type CheckNowResult = { ok: true } | { ok: false; error: string };
+
+const CHECK_NOW_COOLDOWN_MS = 10 * 60_000;
+
+/** "Check now": one live web-search check of a prompt, from the live budget. */
+export async function checkNow(
+  shop: string,
+  promptId: string,
+): Promise<CheckNowResult> {
+  const limits = await limitsFor(shop);
+  if (!limits) return { ok: false, error: "Choose a plan to run checks." };
+  const engines = enginesFor(limits);
+  if (!engines.length)
+    return { ok: false, error: "Checks start once tracking is switched on." };
+  const prompt = await db.trackedPrompt.findFirst({
+    where: { id: promptId, shop, active: true },
+    select: { id: true },
+  });
+  if (!prompt) return { ok: false, error: "That prompt was removed." };
+
+  const budgets = await checkBudgets(shop, limits);
+  if (budgets.live.remaining === 0) {
+    return {
+      ok: false,
+      error: `You've used this month's ${budgets.live.limit} live checks. They reset on ${budgets.resetsOn.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`,
+    };
+  }
+  const recent = await db.checkUsage.findFirst({
+    where: {
+      shop,
+      promptId,
+      mode: "live",
+      createdAt: { gte: new Date(Date.now() - CHECK_NOW_COOLDOWN_MS) },
+    },
+    select: { id: true },
+  });
+  if (recent)
+    return {
+      ok: false,
+      error: "This prompt was just checked. Results appear in a few minutes.",
+    };
+
+  const checks = await reserveChecks(shop, "live", [
+    { promptId, key: `live:${promptId}:${Date.now()}` },
+  ]);
+  await queueRuns(shop, checks, engines, "live", 0);
+  return { ok: true };
+}
+
+const STARTER_PROMPTS = 3;
+
+/**
+ * After the first catalog scan: track 3 suggested prompts and check them live,
+ * so a new store sees results without typing anything. Runs once per store.
+ */
+export async function addStarterPrompts(shop: string) {
+  const claimed = await db.shop.updateMany({
+    where: { shop, starterPromptsAdded: false },
+    data: { starterPromptsAdded: true },
+  });
+  if (claimed.count === 0) return; // already done
+  const existing = await db.trackedPrompt.count({
+    where: { shop, active: true },
+  });
+  if (existing > 0) return; // the merchant already chose their own
+  for (const text of (await suggestPrompts(shop)).slice(0, STARTER_PROMPTS)) {
+    const result = await addPrompt(shop, text);
+    if (!result.ok) break; // no plan yet, or the trial's prompt limit
+  }
 }
 
 export async function brandFor(shop: string): Promise<Brand> {
@@ -215,6 +379,7 @@ export async function runPrompt(
   shop: string,
   promptId: string,
   engine: EngineKey,
+  mode: CheckMode = "live",
 ) {
   const prompt = await db.trackedPrompt.findFirst({
     where: { id: promptId, shop, active: true },
@@ -228,6 +393,7 @@ export async function runPrompt(
       engine,
       prompt.text,
       markets ? { country: prompt.country, language: prompt.language } : null,
+      mode,
     );
     const brand = await brandFor(shop);
     const analysis = analyzeAnswer(answer.text, answer.citations, brand);
@@ -236,6 +402,7 @@ export async function runPrompt(
         shop,
         promptId,
         engine,
+        mode,
         mentioned: analysis.mentioned,
         position: analysis.position,
         cited: analysis.cited,
@@ -265,6 +432,7 @@ export async function runPrompt(
         shop,
         promptId,
         engine,
+        mode,
         error: String(error instanceof Error ? error.message : error).slice(
           0,
           300,
@@ -274,35 +442,62 @@ export async function runPrompt(
   }
 }
 
-/** Nightly: queue today's runs for every store that is due. */
+/**
+ * Daily: queue the store's regular model-only checks when they are due. The
+ * interval spreads the monthly budget over the month (e.g. 10 prompts on 100
+ * questions = every 3 days), and nothing runs once the budget is used.
+ */
 export async function scheduleShop(shop: string) {
   const limits = await limitsFor(shop);
   if (!limits) return;
   const engines = enginesFor(limits);
   if (!engines.length) return;
 
-  const last = await db.visibilityResult.findFirst({
-    where: { shop, error: null },
-    orderBy: { ranAt: "desc" },
-    select: { ranAt: true },
-  });
-  const dueMs = limits.runEveryDays * 86_400_000 - 2 * 3600_000; // 2 h slack
-  if (last && Date.now() - last.ranAt.getTime() < dueMs) return;
-
   // Over the limit after a downgrade: only the oldest prompts within it run.
-  const prompts = await db.trackedPrompt.findMany({
+  const prompts: { id: string }[] = await db.trackedPrompt.findMany({
     where: { shop, active: true },
     orderBy: { createdAt: "asc" },
     take: limits.prompts,
     select: { id: true },
   });
-  // Spread over 6 hours to stay within the AI providers' rate limits.
-  await queueRuns(
-    shop,
-    prompts.map((p: { id: string }) => p.id),
-    engines,
-    6 * 3600_000,
+  if (!prompts.length) return;
+
+  const budgets = await checkBudgets(shop, limits);
+  if (budgets.model.remaining === 0) return;
+
+  const last = await db.checkUsage.findFirst({
+    where: { shop, mode: "model" },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  const days = modelIntervalDays(prompts.length, limits.modelChecks);
+  const dueMs = days * 86_400_000 - 2 * 3600_000; // 2 h slack
+  if (last && Date.now() - last.createdAt.getTime() < dueMs) return;
+
+  // Prompts checked longest ago go first, in case the budget runs short.
+  const lastChecked = new Map<string, number>();
+  const rows: { promptId: string; _max: { createdAt: Date | null } }[] =
+    await db.checkUsage.groupBy({
+      by: ["promptId"],
+      where: { shop, promptId: { in: prompts.map((p) => p.id) } },
+      _max: { createdAt: true },
+    });
+  for (const r of rows)
+    lastChecked.set(r.promptId, r._max.createdAt?.getTime() ?? 0);
+  const ordered = [...prompts].sort(
+    (a, b) => (lastChecked.get(a.id) ?? 0) - (lastChecked.get(b.id) ?? 0),
   );
+
+  const day = new Date().toISOString().slice(0, 10);
+  const checks = await reserveChecks(
+    shop,
+    "model",
+    ordered
+      .slice(0, budgets.model.remaining)
+      .map((p) => ({ promptId: p.id, key: `model:${p.id}:${day}` })),
+  );
+  // Spread over 6 hours to stay within the AI providers' rate limits.
+  await queueRuns(shop, checks, engines, "model", 6 * 3600_000);
 }
 
 // ---------------------------------------------------------------------------

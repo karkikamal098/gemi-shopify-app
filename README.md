@@ -51,8 +51,16 @@ Built on Shopify's official React Router app template.
 
 **Step 6: AI visibility tracking** (switched on per assistant by API keys in `.env`)
 
-- Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Sonar) and Claude (web search) and records: mentioned or not, list position, own site cited, competitors named, source URLs
-- Plan limits: Starter 15 prompts / 3 assistants / weekly; Growth 50 / all / daily; Pro 150 / all / daily; free trial capped at 5 prompts
+- Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Agent API, `perplexity/sonar`) and Claude (web search). Default models: `gpt-5.4-mini`, `gemini-2.5-flash`, `perplexity/sonar`, `claude-haiku-5-5` (override with `*_MODEL`) and records: mentioned or not, list position, own site cited, competitors named, source URLs
+- Two kinds of check: **model-only** (no web search, a fraction of the cost) for the regular runs, and **live** (web search) when a prompt is added or the merchant presses Check now
+- Monthly budgets, reset on the 1st (UTC), counted in `CheckUsage` when a check is queued (retries never count twice). A question = one prompt asked of the plan's assistants
+  - Starter: 10 prompts, 3 assistants, 100 model-only + 10 live questions, 50 AI product drafts
+  - Growth: 25 prompts, 4 assistants, 250 + 25, 200 drafts, 20 content drafts
+  - Pro: 100 prompts, 4 assistants and markets, 1,000 + 75, 1,000 drafts, 80 content drafts
+  - Free trial (7 days): 5 prompts, 50 model-only, 5 live, 10 drafts, 3 content drafts
+- The scheduler spreads the model-only budget over the month: every `ceil(30 × prompts / budget)` days, prompts checked longest ago first
+- After the first catalog scan, 3 suggested prompts are added and checked live (once per store)
+- A warning banner appears at 80% of a monthly budget, with the reset date
 - Separate queue with a global rate limit; failed or rate-limited calls are retried and never counted as "not mentioned"
 - Prompt ideas generated from the store's own catalog (no AI needed)
 - With no keys set, the page explains tracking starts soon and merchants can already add prompts
@@ -69,7 +77,7 @@ Built on Shopify's official React Router app template.
 - Drafts are written in the worker from each product's own details (no invented facts) through a rate-limited queue, using whichever AI key is set (`AI_FIX_PROVIDER` picks one)
 - Merchant reviews and edits every draft (descriptions as plain text), then Apply, Apply all or Dismiss; nothing changes in the store before that
 - Descriptions are cleaned to simple formatting tags only; the product is re-synced after applying so the score updates at once
-- Monthly allowance per plan: trial 20, Starter 100, Growth 500, Pro 2,000 products
+- Monthly allowance per plan (resets on the 1st): trial 10, Starter 50, Growth 200, Pro 1,000 products
 - Needs `write_products` and `write_files` (alt text through `fileUpdate`)
 
 **ChatGPT product feed (Pro)**
@@ -86,7 +94,7 @@ Built on Shopify's official React Router app template.
 
 **Content studio (Growth and Pro)**
 
-- AI drafts FAQ pages and buying guides from the store's products and policies (never invents prices or promises); 20 a month on Growth, 60 on Pro, 3 in the trial
+- AI drafts FAQ pages and buying guides from the store's products and policies (never invents prices or promises); 20 a month on Growth, 80 on Pro, 3 in the trial
 - Merchant edits (simple text with ## headings and - bullets), then Publish or Save hidden; FAQ becomes a page, a guide becomes a blog post (a "Guides" blog is created if there is none)
 
 **Markets and languages (Pro)**
@@ -134,16 +142,16 @@ that already serves DrapX.
 
 ## Shopify rules this code follows
 
-| Rule | Where |
-| --- | --- |
-| Embedded app, App Bridge, session tokens | template, `app/routes/app.tsx` |
-| All charges through Shopify Billing | `app/shopify.server.ts`, `app/routes/app.plans.tsx` |
-| Merchants can switch plans | `app/routes/app.plans.tsx` |
+| Rule                                                             | Where                                                       |
+| ---------------------------------------------------------------- | ----------------------------------------------------------- |
+| Embedded app, App Bridge, session tokens                         | template, `app/routes/app.tsx`                              |
+| All charges through Shopify Billing                              | `app/shopify.server.ts`, `app/routes/app.plans.tsx`         |
+| Merchants can switch plans                                       | `app/routes/app.plans.tsx`                                  |
 | Mandatory privacy webhooks, 401 on bad HMAC, done within 30 days | `app/routes/webhooks.*.tsx`, `app/lib/compliance.server.ts` |
-| Delete store data after uninstall | `shop/redact` handler |
-| Minimum access scopes | `shopify.app.toml` |
-| Unique app name, starts with our brand | `shopify.app.toml` |
-| Built for Shopify speed: no Shopify API call on every page load | `app/lib/billing.server.ts` (plan cache) |
+| Delete store data after uninstall                                | `shop/redact` handler                                       |
+| Minimum access scopes                                            | `shopify.app.toml`                                          |
+| Unique app name, starts with our brand                           | `shopify.app.toml`                                          |
+| Built for Shopify speed: no Shopify API call on every page load  | `app/lib/billing.server.ts` (plan cache)                    |
 
 ## Adding a new per-store table
 

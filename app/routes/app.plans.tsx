@@ -74,6 +74,10 @@ const FAQ = [
     a: `Your plan starts after ${TRIAL_DAYS} days. If you uninstall Gemi before then, you pay nothing.`,
   },
   {
+    q: "What counts as a question?",
+    a: "One tracked prompt asked of each AI assistant on your plan. Model-only questions use what the assistant already knows and run on a regular schedule. Live questions search the web, as shoppers see it today, and run when you add a prompt or press Check now. Both reset on the 1st of each month.",
+  },
+  {
     q: "Can I change plans later?",
     a: "Yes, at any time. Shopify adjusts the charge for the rest of your billing cycle.",
   },

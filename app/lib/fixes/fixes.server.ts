@@ -1,3 +1,4 @@
+import { formatResetDate, nextReset, periodStart } from "../visibility/budget";
 import { randomUUID } from "node:crypto";
 
 import { Queue } from "bullmq";
@@ -57,7 +58,6 @@ export function fixQueue(): Queue {
 
 // A draft still "drafting" after this long is shown as failed.
 const DRAFTING_TIMEOUT_MS = 60 * 60 * 1000;
-const ALLOWANCE_WINDOW_MS = 30 * 24 * 3600 * 1000;
 // Most products one click can queue (one page of the Fixes list).
 export const MAX_DRAFTS_PER_REQUEST = 50;
 
@@ -90,7 +90,7 @@ export async function draftAllowance(
   const used = await db.fixDraftUsage.count({
     where: {
       shop,
-      createdAt: { gte: new Date(Date.now() - ALLOWANCE_WINDOW_MS) },
+      createdAt: { gte: periodStart() },
     },
   });
   return { limit, used, remaining: Math.max(0, limit - used), inTrial };
@@ -149,7 +149,7 @@ export async function requestDrafts(
       ok: false,
       error: allowance.inTrial
         ? `The free trial includes ${allowance.limit} AI drafts. They've all been used.`
-        : `You've used all ${allowance.limit} AI drafts for the last 30 days. Upgrade your plan for more.`,
+        : `You've used this month's ${allowance.limit} AI drafts. They reset on ${formatResetDate(nextReset())}, or upgrade your plan for more.`,
     };
   }
   const batch = todo.slice(0, allowance.remaining);

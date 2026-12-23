@@ -20,7 +20,7 @@ export const ENGINES: EngineInfo[] = [
     label: "ChatGPT",
     apiKeyEnv: "OPENAI_API_KEY",
     modelEnv: "OPENAI_MODEL",
-    defaultModel: "gpt-5-mini",
+    defaultModel: "gpt-5.4-mini",
   },
   {
     key: "gemini",
@@ -34,14 +34,14 @@ export const ENGINES: EngineInfo[] = [
     label: "Perplexity",
     apiKeyEnv: "PERPLEXITY_API_KEY",
     modelEnv: "PERPLEXITY_MODEL",
-    defaultModel: "sonar",
+    defaultModel: "perplexity/sonar",
   },
   {
     key: "claude",
     label: "Claude",
     apiKeyEnv: "ANTHROPIC_API_KEY",
     modelEnv: "ANTHROPIC_MODEL",
-    defaultModel: "claude-haiku-4-5",
+    defaultModel: "claude-haiku-5-5",
   },
 ];
 
@@ -50,26 +50,37 @@ export interface EngineAnswer {
   citations: string[];
 }
 
-// Shoppers' questions are asked as-is; web search is on so answers reflect
-// what each assistant shows real users today.
+// Shoppers' questions are asked as-is. Two kinds of check:
+//   live        the assistant searches the web, as shoppers see it today
+//   model-only  the assistant answers from what it already knows (no search):
+//               a fraction of the cost, used for the regular tracking runs
+export type CheckMode = "live" | "model";
 
 export function openaiRequest(
   model: string,
   prompt: string,
   market?: Market | null,
+  mode: CheckMode = "live",
 ) {
   const instruction = marketInstruction(market);
   return {
     model,
     input: prompt,
-    tools: [
-      market?.country
-        ? {
-            type: "web_search",
-            user_location: { type: "approximate", country: market.country },
-          }
-        : { type: "web_search" },
-    ],
+    ...(mode === "live"
+      ? {
+          tools: [
+            market?.country
+              ? {
+                  type: "web_search",
+                  user_location: {
+                    type: "approximate",
+                    country: market.country,
+                  },
+                }
+              : { type: "web_search" },
+          ],
+        }
+      : {}),
     ...(instruction ? { instructions: instruction } : {}),
   };
 }
@@ -95,11 +106,15 @@ export function parseOpenai(body: unknown): EngineAnswer {
   return { text: texts.join("\n"), citations: unique(citations) };
 }
 
-export function geminiRequest(prompt: string, market?: Market | null) {
+export function geminiRequest(
+  prompt: string,
+  market?: Market | null,
+  mode: CheckMode = "live",
+) {
   const instruction = marketInstruction(market);
   return {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
-    tools: [{ google_search: {} }],
+    ...(mode === "live" ? { tools: [{ google_search: {} }] } : {}),
     ...(instruction
       ? { systemInstruction: { parts: [{ text: instruction }] } }
       : {}),
@@ -122,44 +137,56 @@ export function parseGemini(body: unknown): EngineAnswer {
   return { text, citations: unique(citations) };
 }
 
+// Perplexity's Agent API (POST /v1/agent), which replaced the Sonar chat
+// completions API on 27 September 2026. Web search is a tool you add.
 export function perplexityRequest(
   model: string,
   prompt: string,
   market?: Market | null,
+  mode: CheckMode = "live",
 ) {
   const instruction = marketInstruction(market);
   return {
     model,
-    messages: [
-      ...(instruction ? [{ role: "system", content: instruction }] : []),
-      { role: "user", content: prompt },
-    ],
-    ...(market?.country
-      ? { web_search_options: { user_location: { country: market.country } } }
+    input: prompt,
+    ...(instruction ? { instructions: instruction } : {}),
+    ...(mode === "live"
+      ? {
+          tools: [
+            market?.country
+              ? {
+                  type: "web_search",
+                  user_location: { country: market.country },
+                }
+              : { type: "web_search" },
+          ],
+          tool_choice: { type: "web_search" },
+        }
       : {}),
   };
 }
 
+/** The Agent API answers in the OpenAI Responses format, plus search results. */
 export function parsePerplexity(body: unknown): EngineAnswer {
+  const base = parseOpenai(body);
+  const extra: string[] = [];
   const b = body as {
-    choices?: { message?: { content?: string } }[];
     citations?: string[];
     search_results?: { url?: string }[];
+    output?: { type?: string; results?: { url?: string }[] }[];
   };
-  const text = b?.choices?.[0]?.message?.content ?? "";
-  const citations = [
-    ...(b?.citations ?? []),
-    ...(b?.search_results ?? [])
-      .map((r) => r.url)
-      .filter((u): u is string => Boolean(u)),
-  ];
-  return { text, citations: unique(citations) };
+  for (const url of b?.citations ?? []) extra.push(url);
+  for (const r of b?.search_results ?? []) if (r.url) extra.push(r.url);
+  for (const item of b?.output ?? [])
+    for (const r of item.results ?? []) if (r.url) extra.push(r.url);
+  return { text: base.text, citations: unique([...base.citations, ...extra]) };
 }
 
 export function anthropicRequest(
   model: string,
   prompt: string,
   market?: Market | null,
+  mode: CheckMode = "live",
 ) {
   const instruction = marketInstruction(market);
   return {
@@ -167,16 +194,26 @@ export function anthropicRequest(
     max_tokens: 1500,
     ...(instruction ? { system: instruction } : {}),
     messages: [{ role: "user", content: prompt }],
-    tools: [
-      {
-        type: "web_search_20250305",
-        name: "web_search",
-        max_uses: 3,
-        ...(market?.country
-          ? { user_location: { type: "approximate", country: market.country } }
-          : {}),
-      },
-    ],
+    ...(mode === "live"
+      ? {
+          tools: [
+            {
+              type: "web_search_20250305",
+              name: "web_search",
+              // One search per check: each search costs $0.01.
+              max_uses: 1,
+              ...(market?.country
+                ? {
+                    user_location: {
+                      type: "approximate",
+                      country: market.country,
+                    },
+                  }
+                : {}),
+            },
+          ],
+        }
+      : {}),
   };
 }
 

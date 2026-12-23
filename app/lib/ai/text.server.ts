@@ -17,13 +17,13 @@ const PROVIDERS: ProviderInfo[] = [
   {
     key: "anthropic",
     apiKeyEnv: "ANTHROPIC_API_KEY",
-    defaultModel: "claude-haiku-4-5",
+    defaultModel: "claude-haiku-5-5",
     seesImageUrls: true,
   },
   {
     key: "openai",
     apiKeyEnv: "OPENAI_API_KEY",
-    defaultModel: "gpt-5-mini",
+    defaultModel: "gpt-5.4-mini",
     seesImageUrls: true,
   },
   {

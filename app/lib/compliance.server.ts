@@ -84,6 +84,7 @@ export async function handleShopRedact(
     db.aiTraffic.deleteMany({ where: { shop } }),
     db.visibilityResult.deleteMany({ where: { shop } }),
     db.trackedPrompt.deleteMany({ where: { shop } }),
+    db.checkUsage.deleteMany({ where: { shop } }),
     db.productFix.deleteMany({ where: { shop } }),
     db.accuracyIssue.deleteMany({ where: { shop } }),
     db.contentDraft.deleteMany({ where: { shop } }),

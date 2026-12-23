@@ -16,7 +16,14 @@ import { COUNTRIES, LANGUAGES, cleanMarket, marketLabel } from "../lib/markets";
 import { authenticate } from "../shopify.server";
 import { ENGINES } from "../lib/visibility/engines";
 import {
+  formatResetDate,
+  modelIntervalDays,
+  nearLimit,
+} from "../lib/visibility/budget";
+import {
   addPrompt,
+  checkBudgets,
+  checkNow,
   engineSummaries,
   marketSummaries,
   enginesFor,
@@ -47,9 +54,24 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       suggestPrompts(shop),
       marketSummaries(shop),
     ]);
+  const budgets = limits ? await checkBudgets(shop, limits) : null;
 
   return {
     limits,
+    budgets: budgets
+      ? {
+          model: budgets.model,
+          live: budgets.live,
+          resetsOn: formatResetDate(budgets.resetsOn),
+          everyDays:
+            limits && prompts.length
+              ? modelIntervalDays(
+                  Math.min(prompts.length, limits.prompts),
+                  limits.modelChecks,
+                )
+              : null,
+        }
+      : null,
     engines: ENGINES.filter((e) => engineKeys.includes(e.key)).map((e) => ({
       key: e.key,
       label: e.label,
@@ -100,6 +122,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ? { ok: true as const }
       : { ok: false as const, error: result.error };
   }
+  if (intent === "check") {
+    const result = await checkNow(
+      session.shop,
+      String(form.get("promptId") ?? ""),
+    );
+    return result.ok
+      ? {
+          ok: true as const,
+          message: "Checking live now. Results appear here in a few minutes.",
+        }
+      : { ok: false as const, error: result.error };
+  }
   if (intent === "remove") {
     await removePrompt(session.shop, String(form.get("promptId") ?? ""));
     return { ok: true as const };
@@ -131,6 +165,7 @@ function ResultBadge({
 export default function Visibility() {
   const {
     limits,
+    budgets,
     engines,
     prompts,
     latest,
@@ -145,6 +180,17 @@ export default function Visibility() {
   const navigation = useNavigation();
   const busy = navigation.state === "submitting";
   const atLimit = limits ? prompts.length >= limits.prompts : true;
+  const liveLeft = budgets ? budgets.live.remaining > 0 : false;
+  const warnings = budgets
+    ? [
+        nearLimit(budgets.live.used, budgets.live.limit)
+          ? `${Math.min(budgets.live.used, budgets.live.limit)} of ${budgets.live.limit} live checks`
+          : null,
+        nearLimit(budgets.model.used, budgets.model.limit)
+          ? `${Math.min(budgets.model.used, budgets.model.limit)} of ${budgets.model.limit} model-only checks`
+          : null,
+      ].filter((w): w is string => Boolean(w))
+    : [];
 
   const resultFor = (promptId: string, engine: string) =>
     latest.find((r) => r.promptId === promptId && r.engine === engine);
@@ -155,6 +201,14 @@ export default function Visibility() {
         <s-banner tone="info" heading="Tracking starts soon">
           You can add prompts now. Gemi will start asking AI assistants about
           them as soon as tracking is switched on, and results will appear here.
+        </s-banner>
+      ) : null}
+
+      {budgets && warnings.length > 0 ? (
+        <s-banner tone="warning" heading="Most of this month's checks are used">
+          You&apos;ve used {warnings.join(" and ")}. They reset on{" "}
+          {budgets.resetsOn}, or <s-link href="/app/plans">upgrade</s-link> for
+          more.
         </s-banner>
       ) : null}
 
@@ -230,9 +284,15 @@ export default function Visibility() {
       <s-section heading="Tracked prompts">
         <s-stack direction="block" gap="base">
           <s-text color="subdued">
-            Questions a shopper might ask an AI assistant. Gemi asks each one{" "}
-            {limits?.runEveryDays === 1 ? "every day" : "every week"} and checks
-            whether your store is in the answer.
+            Questions a shopper might ask an AI assistant. Gemi asks each one
+            {budgets?.everyDays
+              ? budgets.everyDays === 1
+                ? " every day"
+                : ` every ${budgets.everyDays} days`
+              : " regularly"}{" "}
+            from what each assistant already knows, and checks live on the web
+            when you add a prompt or press Check now. Either way, it looks for
+            your store in the answer.
           </s-text>
           {limits ? (
             <s-stack direction="block" gap="small-300">
@@ -257,6 +317,15 @@ export default function Visibility() {
 
           {actionData && !actionData.ok ? (
             <s-banner tone="critical">{actionData.error}</s-banner>
+          ) : null}
+          {actionData && actionData.ok && "message" in actionData ? (
+            <s-banner tone="success">{actionData.message}</s-banner>
+          ) : null}
+          {budgets && !liveLeft && prompts.length > 0 ? (
+            <s-text color="subdued">
+              This month&apos;s {budgets.live.limit} live checks are used. Check
+              now comes back on {budgets.resetsOn}; regular checks continue.
+            </s-text>
           ) : null}
 
           <Form method="post">
@@ -356,17 +425,30 @@ export default function Visibility() {
                         </s-table-cell>
                       ))}
                       <s-table-cell>
-                        <Form method="post">
-                          <input type="hidden" name="intent" value="remove" />
-                          <input type="hidden" name="promptId" value={p.id} />
-                          <s-button
-                            type="submit"
-                            variant="tertiary"
-                            tone="critical"
-                          >
-                            Remove
-                          </s-button>
-                        </Form>
+                        <s-stack direction="inline" gap="small-200">
+                          <Form method="post">
+                            <input type="hidden" name="intent" value="check" />
+                            <input type="hidden" name="promptId" value={p.id} />
+                            <s-button
+                              type="submit"
+                              variant="secondary"
+                              disabled={!liveLeft || engines.length === 0}
+                            >
+                              Check now
+                            </s-button>
+                          </Form>
+                          <Form method="post">
+                            <input type="hidden" name="intent" value="remove" />
+                            <input type="hidden" name="promptId" value={p.id} />
+                            <s-button
+                              type="submit"
+                              variant="tertiary"
+                              tone="critical"
+                            >
+                              Remove
+                            </s-button>
+                          </Form>
+                        </s-stack>
                       </s-table-cell>
                     </s-table-row>
                   ),

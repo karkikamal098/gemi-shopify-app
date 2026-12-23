@@ -1,3 +1,4 @@
+import { formatResetDate, nextReset, periodStart } from "../visibility/budget";
 import db from "../../db.server";
 import { unauthenticated } from "../../shopify.server";
 import { shopifyGraphql, type AdminClient } from "../shopify-graphql.server";
@@ -24,7 +25,6 @@ import {
 } from "./content";
 
 const DRAFTING_TIMEOUT_MS = 60 * 60 * 1000;
-const WINDOW_MS = 30 * 24 * 3600 * 1000;
 
 export { STORE_TOPIC };
 
@@ -55,7 +55,7 @@ export async function contentAllowance(
   const used = await db.contentDraft.count({
     where: {
       shop,
-      createdAt: { gte: new Date(Date.now() - WINDOW_MS) },
+      createdAt: { gte: periodStart() },
       status: { not: "FAILED" },
     },
   });
@@ -116,7 +116,7 @@ export async function requestContentDraft(
       ok: false,
       error: allowance.inTrial
         ? `The free trial includes ${allowance.limit} content drafts. They've all been used.`
-        : `You've used all ${allowance.limit} content drafts for the last 30 days.`,
+        : `You've used this month's ${allowance.limit} content drafts. They reset on ${formatResetDate(nextReset())}.`,
     };
   }
   if (kind === "GUIDE" && topic === STORE_TOPIC)

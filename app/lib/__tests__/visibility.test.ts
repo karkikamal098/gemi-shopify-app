@@ -91,10 +91,22 @@ describe("engine response parsing", () => {
   });
 
   it("Perplexity, with duplicate citations removed", () => {
+    // Agent API: OpenAI Responses format plus search results.
     const r = parsePerplexity({
-      choices: [{ message: { content: "P" } }],
-      citations: ["https://c.com"],
-      search_results: [{ url: "https://c.com" }, { url: "https://d.com" }],
+      output: [
+        { type: "search_results", results: [{ url: "https://d.com" }] },
+        {
+          type: "message",
+          content: [
+            {
+              type: "output_text",
+              text: "P",
+              annotations: [{ type: "url_citation", url: "https://c.com" }],
+            },
+          ],
+        },
+      ],
+      search_results: [{ url: "https://c.com" }],
     });
     expect(r).toEqual({
       text: "P",

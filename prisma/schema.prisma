@@ -50,6 +50,7 @@ model Shop {
   // Visibility tracking (Step 6)
   trialEndsAt          DateTime? // end of the current subscription's free trial
   brandNames           String[] // names to look for in AI answers (store name, domain)
+  starterPromptsAdded  Boolean   @default(false) // 3 suggested prompts added after the first scan
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -210,6 +211,7 @@ model VisibilityResult {
   shop        String
   promptId    String
   engine      String // chatgpt | gemini | perplexity | claude
+  mode        String   @default("live") // live (web search) | model (model-only)
   ranAt       DateTime @default(now())
   mentioned   Boolean  @default(false) // store named in the answer
   position    Int? // rank in the answer's list, when it gives one
@@ -221,6 +223,20 @@ model VisibilityResult {
 
   @@index([shop, promptId, engine, ranAt])
   @@index([shop, ranAt])
+}
+
+// One row per question asked (a prompt sent to the plan's assistants), counted
+// against the monthly model-only or live budget. Saved when the check is
+// queued, so retries never count twice. key keeps scheduled runs to one a day.
+model CheckUsage {
+  id        String   @id @default(cuid())
+  shop      String
+  promptId  String
+  mode      String // live | model
+  key       String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([shop, mode, createdAt])
 }
 
 // AI product fixes: a draft written by AI for one field of one product. Nothing
