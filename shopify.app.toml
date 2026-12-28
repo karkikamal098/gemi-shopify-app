@@ -30,6 +30,15 @@ url = "/proxy"
 prefix = "apps"
 subpath = "gemi"
 
+[network_access]
+# Required by Shopify since 8 Dec 2026 for apps with a theme app extension or
+# an app proxy. Lists the outside servers Gemi's storefront code contacts: only
+# Gemi's own server, where the AI traffic pixel sends its counts. The structured
+# data embed runs no JavaScript and the app proxy only serves a text file.
+# Empty here because the dev tunnel changes on every run;
+# scripts/make-production-config.mjs fills in the production domain.
+allowed_sources = []
+
 [webhooks]
 api_version = "2026-10"
 
