@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -10,6 +10,7 @@ import {
   useLoaderData,
   useNavigation,
   useRevalidator,
+  useSubmit,
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
@@ -179,218 +180,111 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 // ---------------------------------------------------------------------------
 
-// Type scale (Polaris uses Inter): 13 / 14 / 16 / 20 / 28 px, two weights
-// for text (450 body, 650 headings), 1.5 line height for reading, 1.2 for
-// headings, and lines kept under ~70 characters.
-const ink = "#1a1a1a";
-const muted = "#616161";
-const line = "#e3e3e3";
-const accent = "#e8590c"; // Gemi orange: the current step only
+// Built only from Polaris web components, so the page matches Shopify admin
+// (fonts, spacing, cards, badges) as Built for Shopify expects.
 
-// Shopify admin's own typeface (Inter, loaded in root.tsx), as Polaris and
-// Built for Shopify expect.
-const display =
-  "Inter, -apple-system, BlinkMacSystemFont, 'San Francisco', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif";
+type IconType =
+  "check-circle-filled" | "circle-dashed" | "clock" | "alert-circle";
 
-const T = {
-  pageTitle: {
-    fontFamily: display,
-    fontSize: "1.75rem",
-    lineHeight: 1.2,
-    fontWeight: 650,
-    letterSpacing: "-0.02em",
-    color: ink,
-    margin: 0,
+const STATE: Record<
+  StepState,
+  {
+    label: string;
+    tone?: "success" | "warning" | "info";
+    icon: IconType;
+    iconTone?: "success" | "warning" | "info" | "neutral";
+  }
+> = {
+  done: {
+    label: "Done",
+    tone: "success",
+    icon: "check-circle-filled",
+    iconTone: "success",
   },
-  sectionTitle: {
-    fontFamily: display,
-    fontSize: "1.25rem",
-    lineHeight: 1.3,
-    fontWeight: 650,
-    letterSpacing: "-0.015em",
-    color: ink,
-    margin: 0,
+  running: {
+    label: "In progress",
+    tone: "info",
+    icon: "clock",
+    iconTone: "info",
   },
-  lead: {
-    fontSize: "1rem",
-    lineHeight: 1.5,
-    color: muted,
-    maxWidth: "62ch",
-    margin: 0,
-  },
-  body: { fontSize: "0.875rem", lineHeight: 1.5, color: ink },
-  label: { fontSize: "0.875rem", lineHeight: 1.4, fontWeight: 650, color: ink },
-  caption: { fontSize: "0.8125rem", lineHeight: 1.4, color: muted },
-  figure: {
-    fontFamily: display,
-    fontSize: "1.75rem",
-    lineHeight: 1,
-    fontWeight: 650,
-    fontVariantNumeric: "tabular-nums" as const,
-    color: ink,
+  pending: { label: "Waiting", icon: "circle-dashed", iconTone: "neutral" },
+  unavailable: {
+    label: "Unavailable",
+    tone: "warning",
+    icon: "alert-circle",
+    iconTone: "warning",
   },
 };
 
-function Stepper({ current }: { current: number }) {
-  return (
-    <s-box padding="base" background="base" border="base" borderRadius="large">
-      <s-query-container>
-        <s-grid
-          gridTemplateColumns="@container (inline-size > 640px) 1fr 1fr 1fr 1fr, 1fr 1fr"
-          gap="base"
-        >
-          {STEPS.map((s, index) => {
-            const n = index + 1;
-            const done = n < current;
-            const active = n === current;
-            return (
-              <div key={s.title} aria-current={active ? "step" : undefined}>
-                <div
-                  style={{
-                    height: 4,
-                    borderRadius: 999,
-                    marginBottom: 12,
-                    background: done ? "#29845a" : active ? accent : line,
-                  }}
-                />
-                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: "50%",
-                      display: "grid",
-                      placeItems: "center",
-                      flexShrink: 0,
-                      fontSize: "0.8125rem",
-                      fontWeight: 650,
-                      background: done ? "#cdfee1" : active ? accent : "#fff",
-                      color: done ? "#0c5132" : active ? "#fff" : muted,
-                      border: done || active ? "none" : `1px solid ${line}`,
-                    }}
-                  >
-                    {done ? "✓" : n}
-                  </div>
-                  <div>
-                    <div
-                      style={{
-                        ...T.label,
-                        color: done || active ? ink : muted,
-                      }}
-                    >
-                      {s.title}
-                    </div>
-                    <div style={T.caption}>{s.detail}</div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </s-grid>
-      </s-query-container>
-    </s-box>
-  );
-}
-
-function Card({
-  title,
-  intro,
-  children,
-}: {
-  title: string;
-  intro: string;
-  children: ReactNode;
-}) {
+function Steps({ current }: { current: number }) {
   return (
     <s-section>
-      <div style={{ display: "grid", gap: 16 }}>
-        <div style={{ display: "grid", gap: 6 }}>
-          <h2 style={T.sectionTitle}>{title}</h2>
-          <p style={{ ...T.body, color: muted, maxWidth: "70ch", margin: 0 }}>
-            {intro}
-          </p>
-        </div>
-        {children}
-      </div>
+      <s-stack direction="block" gap="base">
+        <s-progress
+          value={(current - 1) * 25 + 12}
+          max={100}
+          accessibilityLabel={`Step ${current} of 4`}
+        />
+        <s-query-container>
+          <s-grid
+            gridTemplateColumns="@container (inline-size > 640px) 1fr 1fr 1fr 1fr, 1fr 1fr"
+            gap="base"
+          >
+            {STEPS.map((s, index) => {
+              const n = index + 1;
+              const state: StepState =
+                n < current ? "done" : n === current ? "running" : "pending";
+              return (
+                <s-stack key={s.title} direction="inline" gap="small-200">
+                  <s-icon
+                    type={STATE[state].icon}
+                    tone={STATE[state].iconTone}
+                  />
+                  <s-stack direction="block" gap="none">
+                    <s-text type={n === current ? "strong" : undefined}>
+                      {s.title}
+                    </s-text>
+                    <s-text color="subdued">{s.detail}</s-text>
+                  </s-stack>
+                </s-stack>
+              );
+            })}
+          </s-grid>
+        </s-query-container>
+      </s-stack>
     </s-section>
   );
 }
-
-const BADGE: Record<
-  StepState,
-  { label: string; tone?: "success" | "warning" | "info" }
-> = {
-  done: { label: "Done", tone: "success" },
-  running: { label: "In progress", tone: "info" },
-  pending: { label: "Waiting" },
-  unavailable: { label: "Unavailable", tone: "warning" },
-};
 
 function ScanRow({
   label,
   detail,
   state,
-  first,
 }: {
   label: string;
   detail: string;
   state: StepState;
-  first: boolean;
 }) {
-  const icon =
-    state === "done"
-      ? "✓"
-      : state === "unavailable"
-        ? "!"
-        : state === "running"
-          ? "…"
-          : "";
   return (
-    <div
-      role="listitem"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        padding: "10px 12px",
-        borderTop: first ? "none" : `1px solid ${line}`,
-        background: state === "running" ? "#f7f7f7" : "#fff",
-      }}
+    <s-stack
+      direction="inline"
+      justifyContent="space-between"
+      alignItems="center"
+      gap="base"
     >
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <div
-          aria-hidden="true"
-          style={{
-            width: 22,
-            height: 22,
-            borderRadius: "50%",
-            display: "grid",
-            placeItems: "center",
-            flexShrink: 0,
-            fontSize: "0.75rem",
-            fontWeight: 650,
-            background:
-              state === "done"
-                ? "#cdfee1"
-                : state === "unavailable"
-                  ? "#fff1d6"
-                  : "#f1f1f1",
-            color: state === "unavailable" ? "#8a6116" : "#0c5132",
-          }}
-        >
-          {icon}
-        </div>
-        <div>
-          <div style={{ ...T.label, color: state === "pending" ? muted : ink }}>
-            {label}
-          </div>
-          <div style={T.caption}>{detail}</div>
-        </div>
-      </div>
-      <s-badge tone={BADGE[state].tone}>{BADGE[state].label}</s-badge>
-    </div>
+      <s-stack direction="inline" gap="small-200" alignItems="center">
+        {state === "running" ? (
+          <s-spinner size="base" accessibilityLabel="In progress" />
+        ) : (
+          <s-icon type={STATE[state].icon} tone={STATE[state].iconTone} />
+        )}
+        <s-stack direction="block" gap="none">
+          <s-text type="strong">{label}</s-text>
+          <s-text color="subdued">{detail}</s-text>
+        </s-stack>
+      </s-stack>
+      <s-badge tone={STATE[state].tone}>{STATE[state].label}</s-badge>
+    </s-stack>
   );
 }
 
@@ -398,6 +292,7 @@ export default function Setup() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
+  const submit = useSubmit();
   const revalidator = useRevalidator();
   const { step } = data;
   const scanning = step === 2 && data.profileStatus === "SCANNING";
@@ -413,274 +308,230 @@ export default function Setup() {
 
   const percent = scanPercent(data.scan);
   const preselect = Math.min(data.slots, 5);
+  const heading = HEADINGS[step - 1];
 
   return (
-    <s-page heading={STEPS[step - 1].title}>
-      <s-stack direction="block" gap="base">
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "flex-start",
-            gap: 16,
-            margin: "4px 0 4px",
-          }}
-        >
-          <div style={{ display: "grid", gap: 6 }}>
-            <div style={{ ...T.caption, fontWeight: 650 }}>
-              Step {step} of 4
-            </div>
-            <h1 style={T.pageTitle}>{HEADINGS[step - 1].title}</h1>
-            <p style={T.lead}>{HEADINGS[step - 1].lead}</p>
-          </div>
+    <s-page heading={heading.title}>
+      <s-button
+        slot="secondary-actions"
+        disabled={busy}
+        onClick={() => submit({ intent: "later" }, { method: "post" })}
+      >
+        Finish later
+      </s-button>
+
+      <s-section>
+        <s-stack direction="block" gap="small-200">
+          <s-text color="subdued">Step {step} of 4</s-text>
+          <s-paragraph>{heading.lead}</s-paragraph>
+        </s-stack>
+      </s-section>
+
+      <Steps current={step} />
+
+      {actionData?.error ? (
+        <s-banner tone="critical">{actionData.error}</s-banner>
+      ) : null}
+
+      {step === 1 ? (
+        <s-section heading="Where do your shoppers buy?">
           <Form method="post">
-            <input type="hidden" name="intent" value="later" />
-            <button
-              type="submit"
-              disabled={busy}
-              style={{
-                ...T.body,
-                fontFamily: "inherit",
-                fontWeight: 550,
-                color: "#005bd3",
-                background: "none",
-                border: "none",
-                padding: "4px 0",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Finish later
-            </button>
-          </Form>
-        </div>
-
-        <Stepper current={step} />
-
-        {actionData?.error ? (
-          <s-banner tone="critical">{actionData.error}</s-banner>
-        ) : null}
-
-        {step === 1 ? (
-          <Card
-            title="Where do your shoppers buy?"
-            intro="Gemi asks AI assistants questions the way a shopper in this country would, in this language."
-          >
-            <Form method="post">
-              <input type="hidden" name="intent" value="markets" />
-              <s-stack direction="block" gap="base">
-                <s-box padding="base" background="subdued" borderRadius="large">
-                  <s-query-container>
-                    <s-grid
-                      gridTemplateColumns="@container (inline-size > 560px) 1fr 1fr, 1fr"
-                      gap="base"
-                    >
-                      <s-select
-                        name="language"
-                        label="Language"
-                        value={data.language}
-                      >
-                        {data.languages.map(([code, name]) => (
-                          <s-option key={code} value={code}>
-                            {name}
-                          </s-option>
-                        ))}
-                      </s-select>
-                      <s-select
-                        name="country"
-                        label="Main selling country"
-                        value={data.country}
-                      >
-                        <s-option value="">Worldwide</s-option>
-                        {data.countries.map(([code, name]) => (
-                          <s-option key={code} value={code}>
-                            {name}
-                          </s-option>
-                        ))}
-                      </s-select>
-                    </s-grid>
-                  </s-query-container>
-                </s-box>
-                <s-text color="subdued">
-                  On Pro you can also track questions in other countries and
-                  languages.
-                </s-text>
-                <s-stack direction="inline" justifyContent="end">
-                  <s-button type="submit" variant="primary" loading={busy}>
-                    Analyze my store
-                  </s-button>
-                </s-stack>
-              </s-stack>
-            </Form>
-          </Card>
-        ) : null}
-
-        {step === 2 ? (
-          <Card
-            title="Reading your store"
-            intro="Products, collections, pages and your homepage. Large catalogs take a few minutes; you can leave this page open."
-          >
+            <input type="hidden" name="intent" value="markets" />
             <s-stack direction="block" gap="base">
+              <s-paragraph color="subdued">
+                Gemi asks AI assistants questions the way a shopper in this
+                country would, in this language.
+              </s-paragraph>
+              <s-query-container>
+                <s-grid
+                  gridTemplateColumns="@container (inline-size > 560px) 1fr 1fr, 1fr"
+                  gap="base"
+                >
+                  <s-select
+                    name="language"
+                    label="Language"
+                    value={data.language}
+                  >
+                    {data.languages.map(([code, name]) => (
+                      <s-option key={code} value={code}>
+                        {name}
+                      </s-option>
+                    ))}
+                  </s-select>
+                  <s-select
+                    name="country"
+                    label="Main selling country"
+                    value={data.country}
+                    details="On Pro you can also track questions in other countries."
+                  >
+                    <s-option value="">Worldwide</s-option>
+                    {data.countries.map(([code, name]) => (
+                      <s-option key={code} value={code}>
+                        {name}
+                      </s-option>
+                    ))}
+                  </s-select>
+                </s-grid>
+              </s-query-container>
+              <s-stack direction="inline" justifyContent="end">
+                <s-button type="submit" variant="primary" loading={busy}>
+                  Analyze my store
+                </s-button>
+              </s-stack>
+            </s-stack>
+          </Form>
+        </s-section>
+      ) : null}
+
+      {step === 2 ? (
+        <s-section heading="Reading your store">
+          <s-stack direction="block" gap="base">
+            <s-paragraph color="subdued">
+              Products, collections, pages and your homepage. Large catalogs
+              take a few minutes; you can leave this page open.
+            </s-paragraph>
+            <s-stack direction="block" gap="small-200">
               <s-stack
                 direction="inline"
                 justifyContent="space-between"
                 alignItems="center"
               >
-                <div>
-                  <div style={T.label}>
-                    {data.profileStatus === "READY"
-                      ? `${data.storeName} is ready`
-                      : `Analyzing ${data.storeName}`}
-                  </div>
-                  <div style={T.caption}>
-                    Turning your products and content into a profile of your
-                    business.
-                  </div>
-                </div>
-                <span style={T.figure}>{percent}%</span>
+                <s-text type="strong">
+                  {data.profileStatus === "READY"
+                    ? `${data.storeName} is ready`
+                    : `Analyzing ${data.storeName}`}
+                </s-text>
+                <s-text type="strong">{percent}%</s-text>
               </s-stack>
               <s-progress
                 value={percent}
                 max={100}
                 accessibilityLabel="Store scan progress"
               />
-              <div
-                role="list"
-                style={{
-                  border: `1px solid ${line}`,
-                  borderRadius: 12,
-                  overflow: "hidden",
-                }}
-              >
+            </s-stack>
+            <s-box border="base" borderRadius="base" padding="base">
+              <s-stack direction="block" gap="base">
                 {SCAN_STEPS.map((s, i) => (
-                  <ScanRow
-                    key={s.key}
-                    label={s.label}
-                    detail={s.detail}
-                    state={data.scan[s.key] ?? "pending"}
-                    first={i === 0}
-                  />
+                  <s-stack key={s.key} direction="block" gap="base">
+                    {i > 0 ? <s-divider /> : null}
+                    <ScanRow
+                      label={s.label}
+                      detail={s.detail}
+                      state={data.scan[s.key] ?? "pending"}
+                    />
+                  </s-stack>
                 ))}
-              </div>
+              </s-stack>
+            </s-box>
+            {data.profileStatus === "FAILED" ? (
+              <s-banner tone="warning">
+                Gemi couldn&apos;t finish the profile draft. Try again, or
+                continue and write it yourself.
+              </s-banner>
+            ) : null}
+            <s-stack direction="inline" gap="small-200" justifyContent="end">
               {data.profileStatus === "FAILED" ? (
-                <s-banner tone="warning">
-                  Gemi couldn&apos;t finish the profile draft. Try again, or
-                  continue and write it yourself.
-                </s-banner>
-              ) : null}
-              <s-stack direction="inline" gap="small-200" justifyContent="end">
-                {data.profileStatus === "FAILED" ? (
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="rescan" />
-                    <s-button type="submit" disabled={busy}>
-                      Try again
-                    </s-button>
-                  </Form>
-                ) : null}
                 <s-button
-                  variant="primary"
-                  href="/app/setup?step=3"
-                  disabled={data.profileStatus === "SCANNING"}
+                  disabled={busy}
+                  onClick={() =>
+                    submit({ intent: "rescan" }, { method: "post" })
+                  }
                 >
-                  Continue
+                  Try again
+                </s-button>
+              ) : null}
+              <s-button
+                variant="primary"
+                href="/app/setup?step=3"
+                disabled={data.profileStatus === "SCANNING"}
+              >
+                Continue
+              </s-button>
+            </s-stack>
+          </s-stack>
+        </s-section>
+      ) : null}
+
+      {step === 3 ? (
+        <s-section heading="Check what Gemi learned">
+          <Form method="post">
+            <input type="hidden" name="intent" value="profile" />
+            <s-stack direction="block" gap="base">
+              <s-paragraph color="subdued">
+                {data.sections
+                  ? "Gemi drafted this from your store. Fix anything that's wrong: Content studio uses it, and it shapes the questions in the next step."
+                  : "Describe your store in a sentence or two for each part. Content studio uses it when it writes for you."}
+              </s-paragraph>
+              {PROFILE_SECTIONS.map((s) => (
+                <s-text-area
+                  key={s.key}
+                  name={s.key}
+                  label={s.label}
+                  placeholder={s.hint}
+                  rows={2}
+                  maxLength={400}
+                  defaultValue={data.sections?.[s.key] ?? ""}
+                />
+              ))}
+              <s-stack direction="inline" gap="small-200" justifyContent="end">
+                <s-button href="/app/setup?step=2">Back</s-button>
+                <s-button type="submit" variant="primary" loading={busy}>
+                  Save and continue
                 </s-button>
               </s-stack>
             </s-stack>
-          </Card>
-        ) : null}
+          </Form>
+        </s-section>
+      ) : null}
 
-        {step === 3 ? (
-          <Card
-            title="Check what Gemi learned"
-            intro={
-              data.sections
-                ? "Gemi drafted this from your store. Fix anything that's wrong: Content studio uses it, and it shapes the questions in the next step."
-                : "Describe your store in a sentence or two for each part. Content studio uses it when it writes for you."
-            }
-          >
-            <Form method="post">
-              <input type="hidden" name="intent" value="profile" />
-              <s-stack direction="block" gap="base">
-                {PROFILE_SECTIONS.map((s) => (
-                  <s-text-area
-                    key={s.key}
-                    name={s.key}
-                    label={s.label}
-                    placeholder={s.hint}
-                    rows={2}
-                    maxLength={400}
-                    defaultValue={data.sections?.[s.key] ?? ""}
-                  />
-                ))}
-                <s-stack
-                  direction="inline"
-                  gap="small-200"
-                  justifyContent="end"
-                >
-                  <s-button href="/app/setup?step=2">Back</s-button>
-                  <s-button type="submit" variant="primary" loading={busy}>
-                    Save and continue
-                  </s-button>
+      {step === 4 ? (
+        <s-section heading="Pick the questions to track">
+          <Form method="post">
+            <input type="hidden" name="intent" value="track" />
+            <s-stack direction="block" gap="base">
+              <s-paragraph color="subdued">
+                Questions shoppers might ask an AI assistant. You can track{" "}
+                {data.slots} more on your plan.
+              </s-paragraph>
+              {data.questions.length === 0 ? (
+                <s-text color="subdued">
+                  No suggestions yet. Add your own question below.
+                </s-text>
+              ) : (
+                <s-stack direction="block" gap="small-200">
+                  {data.questions.map((q: string, i: number) => (
+                    <s-checkbox
+                      key={q}
+                      name="question"
+                      value={q}
+                      label={q}
+                      defaultChecked={i < preselect}
+                      disabled={data.slots === 0}
+                    />
+                  ))}
                 </s-stack>
+              )}
+              <s-text-field
+                name="own"
+                label="Add your own question (optional)"
+                placeholder="e.g. Where can I buy handmade ceramic mugs?"
+                disabled={data.slots === 0}
+              />
+              {!data.aiAvailable ? (
+                <s-text color="subdued">
+                  Results appear once AI checks are switched on.
+                </s-text>
+              ) : null}
+              <s-stack direction="inline" gap="small-200" justifyContent="end">
+                <s-button href="/app/setup?step=3">Back</s-button>
+                <s-button type="submit" variant="primary" loading={busy}>
+                  Start tracking
+                </s-button>
               </s-stack>
-            </Form>
-          </Card>
-        ) : null}
-
-        {step === 4 ? (
-          <Card
-            title="Pick the questions to track"
-            intro={`Questions shoppers might ask an AI assistant. Gemi checks whether your store comes up in the answers. You can track ${data.slots} more on your plan.`}
-          >
-            <Form method="post">
-              <input type="hidden" name="intent" value="track" />
-              <s-stack direction="block" gap="base">
-                {data.questions.length === 0 ? (
-                  <s-text color="subdued">
-                    No suggestions yet. Add your own question below.
-                  </s-text>
-                ) : (
-                  <s-box padding="base" border="base" borderRadius="large">
-                    <s-stack direction="block" gap="small-200">
-                      {data.questions.map((q: string, i: number) => (
-                        <s-checkbox
-                          key={q}
-                          name="question"
-                          value={q}
-                          label={q}
-                          defaultChecked={i < preselect}
-                          disabled={data.slots === 0}
-                        />
-                      ))}
-                    </s-stack>
-                  </s-box>
-                )}
-                <s-text-field
-                  name="own"
-                  label="Add your own question (optional)"
-                  placeholder="e.g. Where can I buy handmade ceramic mugs?"
-                  disabled={data.slots === 0}
-                />
-                {!data.aiAvailable ? (
-                  <s-text color="subdued">
-                    Results appear once AI checks are switched on.
-                  </s-text>
-                ) : null}
-                <s-stack
-                  direction="inline"
-                  gap="small-200"
-                  justifyContent="end"
-                >
-                  <s-button href="/app/setup?step=3">Back</s-button>
-                  <s-button type="submit" variant="primary" loading={busy}>
-                    Start tracking
-                  </s-button>
-                </s-stack>
-              </s-stack>
-            </Form>
-          </Card>
-        ) : null}
-      </s-stack>
+            </s-stack>
+          </Form>
+        </s-section>
+      ) : null}
     </s-page>
   );
 }

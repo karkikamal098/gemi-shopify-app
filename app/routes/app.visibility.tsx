@@ -398,37 +398,27 @@ export default function Visibility() {
 
       <s-section heading="Tracked prompts">
         <s-stack direction="block" gap="base">
-          <s-text color="subdued">
-            Questions a shopper might ask an AI assistant. Gemi asks each one
-            {budgets?.everyDays
-              ? budgets.everyDays === 1
-                ? " every day"
-                : ` every ${budgets.everyDays} days`
-              : " regularly"}{" "}
-            from what each assistant already knows, and checks live on the web
-            when you add a prompt or press Check now. Either way, it looks for
-            your store in the answer.
-          </s-text>
-          {limits ? (
-            <s-stack direction="block" gap="small-300">
-              <s-progress
-                value={prompts.length}
-                max={limits.prompts}
-                tone={atLimit ? "warning" : undefined}
-                accessibilityLabel="Tracked prompts used"
-              />
-              <s-text color="subdued">
-                {prompts.length} of {limits.prompts} prompts used
-                {limits.inTrial ? " (free trial limit)" : ""}
-                {atLimit
-                  ? ". Remove a prompt or upgrade your plan to add more."
-                  : ""}
-                {limits.markets
-                  ? ". Pick a market and language to see what shoppers there are told."
-                  : ". Tracking other countries and languages is part of the Pro plan."}
-              </s-text>
-            </s-stack>
-          ) : null}
+          <s-stack
+            direction="inline"
+            justifyContent="space-between"
+            alignItems="center"
+            gap="base"
+          >
+            <s-text color="subdued">
+              Questions shoppers ask AI assistants. Gemi checks each one
+              {budgets?.everyDays
+                ? budgets.everyDays === 1
+                  ? " daily"
+                  : ` every ${budgets.everyDays} days`
+                : " regularly"}
+              , and live when you press Check now.
+            </s-text>
+            {limits ? (
+              <s-badge tone={atLimit ? "warning" : undefined}>
+                {`${prompts.length} of ${limits.prompts} used`}
+              </s-badge>
+            ) : null}
+          </s-stack>
 
           {actionData && !actionData.ok ? (
             <s-banner tone="critical">{actionData.error}</s-banner>
@@ -445,10 +435,17 @@ export default function Visibility() {
 
           <Form method="post">
             <input type="hidden" name="intent" value="add" />
-            <s-stack direction="inline" gap="base" alignItems="end">
+            <s-grid
+              gridTemplateColumns={
+                limits?.markets ? "1fr auto auto auto" : "1fr auto"
+              }
+              gap="base"
+              alignItems="end"
+            >
               <s-text-field
                 name="text"
-                label="New prompt"
+                label="Add a question"
+                labelAccessibilityVisibility="exclusive"
                 placeholder="e.g. What's the best eco-friendly yoga mat?"
                 disabled={atLimit}
               />
@@ -480,7 +477,7 @@ export default function Visibility() {
               >
                 Add
               </s-button>
-            </s-stack>
+            </s-grid>
           </Form>
 
           {suggestions.length > 0 && !atLimit ? (
@@ -506,10 +503,9 @@ export default function Visibility() {
             <s-box padding="large" background="subdued" borderRadius="large">
               <s-stack direction="block" gap="small-200" alignItems="center">
                 <s-icon type="search" />
-                <s-text type="strong">Add your first prompt</s-text>
+                <s-text type="strong">No questions tracked yet</s-text>
                 <s-text color="subdued">
-                  Type a question above, or pick one of the ideas from your
-                  catalog. Results appear after the next check.
+                  Add one above, or pick an idea from your catalog.
                 </s-text>
               </s-stack>
             </s-box>
