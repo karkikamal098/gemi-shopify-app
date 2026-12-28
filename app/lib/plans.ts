@@ -47,7 +47,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
   },
   Growth: {
     prompts: 25,
-    engines: 4,
+    engines: 5,
     modelChecks: 250,
     liveChecks: 25,
     aiDrafts: 200,
@@ -55,7 +55,7 @@ export const PLAN_LIMITS: Record<PlanName, PlanLimits> = {
   },
   Pro: {
     prompts: 100,
-    engines: 4,
+    engines: 6,
     modelChecks: 1000,
     liveChecks: 75,
     aiDrafts: 1000,
@@ -104,7 +104,9 @@ export const PLANS: PlanInfo[] = [
       { text: "llms.txt, agents.md and robots.txt checks" },
       { text: "IndexNow submissions for changed products" },
       { text: "AI traffic and revenue by assistant" },
-      { text: "10 tracked prompts on 3 AI assistants" },
+      {
+        text: "10 tracked prompts on 3 AI assistants: ChatGPT, Gemini, Perplexity",
+      },
       { text: "100 model-only and 10 live web-search questions a month" },
       { text: "50 AI product drafts a month" },
     ],
@@ -116,7 +118,7 @@ export const PLANS: PlanInfo[] = [
     summary: "For stores that want regular AI visibility tracking",
     features: [
       { text: "Everything in Starter" },
-      { text: "25 tracked prompts on all 4 AI assistants" },
+      { text: "25 tracked prompts on 5 AI assistants (adds Claude and Grok)" },
       { text: "250 model-only and 25 live web-search questions a month" },
       { text: "200 AI product drafts a month" },
       { text: "Competitors and sources in AI answers" },
@@ -130,7 +132,7 @@ export const PLANS: PlanInfo[] = [
     summary: "For larger catalogs and multiple markets",
     features: [
       { text: "Everything in Growth" },
-      { text: "100 tracked prompts on all 4 AI assistants" },
+      { text: "100 tracked prompts on 6 AI assistants (adds Meta AI)" },
       { text: "1,000 model-only and 75 live web-search questions a month" },
       { text: "1,000 AI product drafts and 80 content drafts a month" },
       { text: "Track AI answers in multiple markets and languages" },

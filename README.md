@@ -51,15 +51,20 @@ Built on Shopify's official React Router app template.
 
 **Step 6: AI visibility tracking** (switched on per assistant by API keys in `.env`)
 
-- Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Agent API, `perplexity/sonar`) and Claude (web search). Default models: `gpt-5.4-mini`, `gemini-2.5-flash`, `perplexity/sonar`, `claude-haiku-5-5` (override with `*_MODEL`) and records: mentioned or not, list position, own site cited, competitors named, source URLs
+- Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Agent API, `perplexity/sonar`), and model-only Claude, Grok (xAI Responses API) and Meta AI (Meta Model API, contributor tier). Default models: `gpt-5.4-mini`, `gemini-2.5-flash`, `perplexity/sonar`, `claude-haiku-5-5`, `grok-4.3`, `muse-spark-1.3-contributor` (override with `*_MODEL`) and records: mentioned or not, list position, own site cited, competitors named, source URLs
 - Two kinds of check: **model-only** (no web search, a fraction of the cost) for the regular runs, and **live** (web search) when a prompt is added or the merchant presses Check now
 - Monthly budgets, reset on the 1st (UTC), counted in `CheckUsage` when a check is queued (retries never count twice). A question = one prompt asked of the plan's assistants
   - Starter: 10 prompts, 3 assistants, 100 model-only + 10 live questions, 50 AI product drafts
-  - Growth: 25 prompts, 4 assistants, 250 + 25, 200 drafts, 20 content drafts
-  - Pro: 100 prompts, 4 assistants and markets, 1,000 + 75, 1,000 drafts, 80 content drafts
+  - Growth: 25 prompts, 5 assistants (adds Claude and Grok), 250 + 25, 200 drafts, 20 content drafts
+  - Pro: 100 prompts, 6 assistants (adds Meta AI) and markets, 1,000 + 75, 1,000 drafts, 80 content drafts
   - Free trial (7 days): 5 prompts, 50 model-only, 5 live, 10 drafts, 3 content drafts
 - The scheduler spreads the model-only budget over the month: every `ceil(30 × prompts / budget)` days, prompts checked longest ago first
 - After the first catalog scan, 3 suggested prompts are added and checked live (once per store)
+- Cost controls:
+  - Live web search only on ChatGPT, Gemini and Perplexity (`LIVE_ENGINES`); the others answer model-only even in a live check
+  - Answers capped at 900 output tokens; Gemini thinking off; Meta reasoning set to minimal
+  - Regular ChatGPT and Claude checks go through the OpenAI and Anthropic Batch APIs (half price, within 24 h): submitted hourly, collected every 15 minutes; anything a batch can't answer falls back to a normal check. `AI_BATCH=off` runs them right away
+  - Gemini's Google Search grounding has a free daily allowance before it is billed
 - A warning banner appears at 80% of a monthly budget, with the reset date
 - Separate queue with a global rate limit; failed or rate-limited calls are retried and never counted as "not mentioned"
 - Prompt ideas generated from the store's own catalog (no AI needed)

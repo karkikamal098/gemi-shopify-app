@@ -3,7 +3,8 @@ import { marketInstruction, type Market } from "../markets";
 // Pure: request bodies and response parsing only. The network calls are in
 // engines.server.ts. Each engine switches on when its API key is set.
 
-export type EngineKey = "chatgpt" | "gemini" | "perplexity" | "claude";
+export type EngineKey =
+  "chatgpt" | "gemini" | "perplexity" | "claude" | "grok" | "meta";
 
 export interface EngineInfo {
   key: EngineKey;
@@ -43,7 +44,36 @@ export const ENGINES: EngineInfo[] = [
     modelEnv: "ANTHROPIC_MODEL",
     defaultModel: "claude-haiku-5-5",
   },
+  {
+    key: "grok",
+    label: "Grok",
+    apiKeyEnv: "XAI_API_KEY",
+    modelEnv: "XAI_MODEL",
+    defaultModel: "grok-4.3",
+  },
+  {
+    key: "meta",
+    label: "Meta AI",
+    apiKeyEnv: "META_API_KEY",
+    modelEnv: "META_MODEL",
+    // Contributor tier: much cheaper, and Meta may use these questions to
+    // improve its models (disclosed in the privacy policy).
+    defaultModel: "muse-spark-1.3-contributor",
+  },
 ];
+
+// Live web search is the costly part of a check, so only the assistants
+// shoppers use most for product research search the web. The others always
+// answer from what they know, even when a live check is asked for.
+export const LIVE_ENGINES: EngineKey[] = ["chatgpt", "gemini", "perplexity"];
+
+export function effectiveMode(engine: EngineKey, mode: CheckMode): CheckMode {
+  return mode === "live" && LIVE_ENGINES.includes(engine) ? "live" : "model";
+}
+
+// Gemi only needs to know whether the store is named, where, and which brands
+// and sources come up, so answers are capped (output tokens are most of the cost).
+export const MAX_ANSWER_TOKENS = 900;
 
 export interface EngineAnswer {
   text: string;
@@ -66,6 +96,7 @@ export function openaiRequest(
   return {
     model,
     input: prompt,
+    max_output_tokens: MAX_ANSWER_TOKENS,
     ...(mode === "live"
       ? {
           tools: [
@@ -115,6 +146,11 @@ export function geminiRequest(
   return {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     ...(mode === "live" ? { tools: [{ google_search: {} }] } : {}),
+    // No thinking: it would use up the answer's token budget and cost more.
+    generationConfig: {
+      maxOutputTokens: MAX_ANSWER_TOKENS,
+      thinkingConfig: { thinkingBudget: 0 },
+    },
     ...(instruction
       ? { systemInstruction: { parts: [{ text: instruction }] } }
       : {}),
@@ -149,6 +185,7 @@ export function perplexityRequest(
   return {
     model,
     input: prompt,
+    max_output_tokens: MAX_ANSWER_TOKENS,
     ...(instruction ? { instructions: instruction } : {}),
     ...(mode === "live"
       ? {
@@ -191,7 +228,7 @@ export function anthropicRequest(
   const instruction = marketInstruction(market);
   return {
     model,
-    max_tokens: 1500,
+    max_tokens: MAX_ANSWER_TOKENS,
     ...(instruction ? { system: instruction } : {}),
     messages: [{ role: "user", content: prompt }],
     ...(mode === "live"
@@ -232,6 +269,69 @@ export function parseAnthropic(body: unknown): EngineAnswer {
     }
   }
   return { text: texts.join(""), citations: unique(citations) };
+}
+
+// Grok (xAI) and Meta AI both speak the OpenAI Responses format. Gemi only
+// asks them model-only questions (see LIVE_ENGINES), but live requests are
+// built too, so moving one into LIVE_ENGINES is a one-line change.
+
+export function grokRequest(
+  model: string,
+  prompt: string,
+  market?: Market | null,
+  mode: CheckMode = "model",
+) {
+  const instruction = marketInstruction(market);
+  return {
+    model,
+    input: prompt,
+    max_output_tokens: MAX_ANSWER_TOKENS,
+    ...(instruction ? { instructions: instruction } : {}),
+    ...(mode === "live" ? { tools: [{ type: "web_search" }] } : {}),
+  };
+}
+
+export function metaRequest(
+  model: string,
+  prompt: string,
+  market?: Market | null,
+  mode: CheckMode = "model",
+) {
+  const instruction = marketInstruction(market);
+  return {
+    model,
+    input: prompt,
+    max_output_tokens: MAX_ANSWER_TOKENS,
+    // Muse Spark always reasons; keep it short to save tokens.
+    reasoning: { effort: "minimal" },
+    ...(instruction ? { instructions: instruction } : {}),
+    ...(mode === "live"
+      ? {
+          tools: [
+            market?.country
+              ? {
+                  type: "web_search",
+                  user_location: {
+                    type: "approximate",
+                    country: market.country,
+                  },
+                }
+              : { type: "web_search" },
+          ],
+        }
+      : {}),
+  };
+}
+
+/** Responses-format answers, plus a top-level citations list if there is one. */
+export function parseResponsesWithCitations(body: unknown): EngineAnswer {
+  const base = parseOpenai(body);
+  const extra = ((body as { citations?: unknown[] })?.citations ?? [])
+    .map((c) =>
+      typeof c === "string" ? c : (c as { url?: string } | null)?.url,
+    )
+    .filter((u): u is string => typeof u === "string" && u.length > 0);
+  return { text: base.text, citations: unique([...base.citations, ...extra]) };
 }
 
 function unique(list: string[]): string[] {

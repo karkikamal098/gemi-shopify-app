@@ -75,7 +75,7 @@ const FAQ = [
   },
   {
     q: "What counts as a question?",
-    a: "One tracked prompt asked of each AI assistant on your plan. Model-only questions use what the assistant already knows and run on a regular schedule. Live questions search the web, as shoppers see it today, and run when you add a prompt or press Check now. Both reset on the 1st of each month.",
+    a: "One tracked prompt asked of each AI assistant on your plan. Model-only questions use what the assistant already knows and run on a regular schedule. Live questions search the web, as shoppers see it today, and run when you add a prompt or press Check now: ChatGPT, Gemini and Perplexity search live, while Claude, Grok and Meta AI answer from what they know. Both reset on the 1st of each month.",
   },
   {
     q: "Can I change plans later?",

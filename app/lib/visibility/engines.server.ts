@@ -2,7 +2,11 @@ import type { Market } from "../markets";
 import {
   ENGINES,
   anthropicRequest,
+  effectiveMode,
   geminiRequest,
+  grokRequest,
+  metaRequest,
+  parseResponsesWithCitations,
   openaiRequest,
   parseAnthropic,
   parseGemini,
@@ -73,6 +77,7 @@ export async function askEngine(
   const apiKey = process.env[engine.apiKeyEnv];
   if (!apiKey) throw new EngineError(`${engine.label} is not connected`, 0);
   const model = modelFor(engine);
+  mode = effectiveMode(key, mode);
 
   switch (key) {
     case "chatgpt":
@@ -105,6 +110,22 @@ export async function askEngine(
           "https://api.anthropic.com/v1/messages",
           { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
           anthropicRequest(model, prompt, market, mode),
+        ),
+      );
+    case "grok":
+      return parseResponsesWithCitations(
+        await postJson(
+          `${process.env.XAI_BASE_URL || "https://api.grok.com/v1"}/responses`,
+          { Authorization: `Bearer ${apiKey}` },
+          grokRequest(model, prompt, market, mode),
+        ),
+      );
+    case "meta":
+      return parseResponsesWithCitations(
+        await postJson(
+          `${process.env.META_BASE_URL || "https://api.meta.ai/v1"}/responses`,
+          { Authorization: `Bearer ${apiKey}` },
+          metaRequest(model, prompt, market, mode),
         ),
       );
   }

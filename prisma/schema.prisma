@@ -239,6 +239,36 @@ model CheckUsage {
   @@index([shop, mode, createdAt])
 }
 
+// Regular model-only checks sent through the OpenAI and Anthropic Batch APIs
+// (half price, answered within 24 hours). One AiBatchItem per check and engine.
+model AiBatch {
+  id              String    @id @default(cuid())
+  engine          String // chatgpt | claude
+  providerBatchId String?
+  status          String // SUBMITTING | RUNNING | DONE | FAILED | EXPIRED
+  itemCount       Int
+  error           String?
+  submittedAt     DateTime  @default(now())
+  finishedAt      DateTime?
+
+  @@index([status])
+}
+
+model AiBatchItem {
+  id        String   @id @default(cuid())
+  shop      String
+  promptId  String
+  engine    String
+  key       String   @unique // check key + engine: never queued twice
+  status    String   @default("PENDING") // PENDING | SUBMITTING | SUBMITTED | DONE | FALLBACK | SKIPPED
+  batchId   String?
+  createdAt DateTime @default(now())
+
+  @@index([engine, status, createdAt])
+  @@index([batchId])
+  @@index([shop])
+}
+
 // AI product fixes: a draft written by AI for one field of one product. Nothing
 // changes in the store until the merchant applies it.
 model ProductFix {

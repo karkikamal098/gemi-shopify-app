@@ -48,7 +48,7 @@ export function privacyPolicy(business: {
       heading: "Services Gemi uses",
       paragraphs: ["Gemi shares the minimum it needs with these services:"],
       list: [
-        "AI providers (OpenAI, Google, Perplexity and Anthropic): the questions you track, and for AI drafts the product or store facts the draft is written from. No shopper information is sent. Gemi uses each provider's paid API service, whose terms say that data sent through it isn't used to train their models.",
+        "AI providers (OpenAI, Google, Perplexity, Anthropic, xAI and Meta): the questions you track, and for AI drafts the product or store facts the draft is written from (drafts go to OpenAI, Google or Anthropic only). No shopper information is sent. OpenAI, Perplexity, Anthropic and xAI say that data sent through their APIs isn't used to train their models. Meta and Google may use the data they receive to improve their models and services: Gemi sends Meta only the questions you track, and Google receives your questions and, for AI drafts, product or store facts.",
         "IndexNow (api.indexnow.org): the web addresses of products that changed, so search engines such as Bing can refresh them.",
         "OpenAI, only if you choose to submit your ChatGPT product feed to them: the feed contains your public product information.",
         `Hosting: Gemi runs on servers rented from Hetzner Online GmbH in ${business.hosting}, where its database and job queue are kept.`,

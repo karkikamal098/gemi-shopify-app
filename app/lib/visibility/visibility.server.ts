@@ -16,6 +16,7 @@ import {
   type PlanLimits,
 } from "../plans";
 import { analyzeAnswer, type Brand } from "./analyze";
+import { BATCH_ENGINES, batchingEnabled } from "./batch";
 import {
   budget,
   modelIntervalDays,
@@ -23,7 +24,13 @@ import {
   periodStart,
   type Budget,
 } from "./budget";
-import { ENGINES, type CheckMode, type EngineKey } from "./engines";
+import {
+  ENGINES,
+  effectiveMode,
+  type CheckMode,
+  type EngineAnswer,
+  type EngineKey,
+} from "./engines";
 import { EngineError, askEngine, configuredEngines } from "./engines.server";
 
 // AI calls cost money and have per-account rate limits, so they run on their
@@ -379,44 +386,22 @@ export async function runPrompt(
   shop: string,
   promptId: string,
   engine: EngineKey,
-  mode: CheckMode = "live",
+  requested: CheckMode = "live",
 ) {
   const prompt = await db.trackedPrompt.findFirst({
     where: { id: promptId, shop, active: true },
   });
   if (!prompt) return; // removed since it was queued
+  const mode = effectiveMode(engine, requested);
 
   try {
-    // Markets are Pro only: after a downgrade, prompts run without one.
-    const markets = (await limitsFor(shop))?.markets ?? false;
     const answer = await askEngine(
       engine,
       prompt.text,
-      markets ? { country: prompt.country, language: prompt.language } : null,
+      await marketFor(shop, prompt),
       mode,
     );
-    const brand = await brandFor(shop);
-    const analysis = analyzeAnswer(answer.text, answer.citations, brand);
-    await db.visibilityResult.create({
-      data: {
-        shop,
-        promptId,
-        engine,
-        mode,
-        mentioned: analysis.mentioned,
-        position: analysis.position,
-        cited: analysis.cited,
-        competitors: analysis.competitors,
-        citations: answer.citations.slice(0, 20),
-        excerpt: analysis.excerpt,
-      },
-    });
-    // Accuracy Guard (Growth and Pro). A failure here never fails the run.
-    try {
-      await checkAccuracy(shop, promptId, engine, answer.text, brand);
-    } catch (error) {
-      console.error("[accuracy] check failed:", error);
-    }
+    await recordAnswer(shop, promptId, engine, mode, answer);
   } catch (error) {
     // Rate limits and outages: let the queue retry with backoff. Never record
     // them as "not mentioned" (checklist item 38).
@@ -427,19 +412,72 @@ export async function runPrompt(
       if (error.status === 0) return; // engine not connected any more: skip quietly
       throw error;
     }
-    await db.visibilityResult.create({
-      data: {
-        shop,
-        promptId,
-        engine,
-        mode,
-        error: String(error instanceof Error ? error.message : error).slice(
-          0,
-          300,
-        ),
-      },
-    });
+    await recordFailure(shop, promptId, engine, mode, error);
   }
+}
+
+/** Markets are Pro only: after a downgrade, prompts run without one. */
+export async function marketFor(
+  shop: string,
+  prompt: { country: string | null; language: string | null },
+): Promise<Market | null> {
+  const markets = (await limitsFor(shop))?.markets ?? false;
+  return markets
+    ? { country: prompt.country, language: prompt.language }
+    : null;
+}
+
+/** Saves what one assistant said about the store (also used for batch results). */
+export async function recordAnswer(
+  shop: string,
+  promptId: string,
+  engine: EngineKey,
+  mode: CheckMode,
+  answer: EngineAnswer,
+) {
+  const brand = await brandFor(shop);
+  const analysis = analyzeAnswer(answer.text, answer.citations, brand);
+  await db.visibilityResult.create({
+    data: {
+      shop,
+      promptId,
+      engine,
+      mode,
+      mentioned: analysis.mentioned,
+      position: analysis.position,
+      cited: analysis.cited,
+      competitors: analysis.competitors,
+      citations: answer.citations.slice(0, 20),
+      excerpt: analysis.excerpt,
+    },
+  });
+  // Accuracy Guard (Growth and Pro). A failure here never fails the run.
+  try {
+    await checkAccuracy(shop, promptId, engine, answer.text, brand);
+  } catch (error) {
+    console.error("[accuracy] check failed:", error);
+  }
+}
+
+export async function recordFailure(
+  shop: string,
+  promptId: string,
+  engine: EngineKey,
+  mode: CheckMode,
+  error: unknown,
+) {
+  await db.visibilityResult.create({
+    data: {
+      shop,
+      promptId,
+      engine,
+      mode,
+      error: String(error instanceof Error ? error.message : error).slice(
+        0,
+        300,
+      ),
+    },
+  });
 }
 
 /**
@@ -496,8 +534,32 @@ export async function scheduleShop(shop: string) {
       .slice(0, budgets.model.remaining)
       .map((p) => ({ promptId: p.id, key: `model:${p.id}:${day}` })),
   );
-  // Spread over 6 hours to stay within the AI providers' rate limits.
-  await queueRuns(shop, checks, engines, "model", 6 * 3600_000);
+  // ChatGPT and Claude answer through their Batch APIs (half price, within
+  // 24 hours). The rest run on the queue, spread over 6 hours to stay within
+  // the AI providers' rate limits.
+  const batched = batchingEnabled(process.env)
+    ? engines.filter((e) => BATCH_ENGINES.includes(e))
+    : [];
+  await queueRuns(
+    shop,
+    checks,
+    engines.filter((e) => !batched.includes(e)),
+    "model",
+    6 * 3600_000,
+  );
+  if (batched.length && checks.length) {
+    await db.aiBatchItem.createMany({
+      data: checks.flatMap((c) =>
+        batched.map((engine) => ({
+          shop,
+          promptId: c.promptId,
+          engine,
+          key: `${c.key}:${engine}`,
+        })),
+      ),
+      skipDuplicates: true,
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------

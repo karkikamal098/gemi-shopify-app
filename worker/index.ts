@@ -28,6 +28,7 @@ import {
   scheduleShop,
 } from "../app/lib/visibility/visibility.server";
 import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
+import { pollBatches, submitBatches } from "../app/lib/visibility/batch.server";
 import { draftContent } from "../app/lib/content/content.server";
 import { feedShops, startFeedBuild } from "../app/lib/feed/feed.server";
 import { runAlertCheck, sendDailySummary } from "../app/lib/ops/health.server";
@@ -104,6 +105,10 @@ async function handle(job: Job) {
       );
       return { queued: shops.length };
     }
+    case "batchSubmit":
+      return submitBatches();
+    case "batchPoll":
+      return pollBatches();
     case "visibilityAll": {
       const shops = await activeShops();
       for (const shop of shops) await scheduleShop(shop);
@@ -147,6 +152,19 @@ async function main() {
     "visibility-daily",
     { pattern: "41 4 * * *" },
     { name: "visibilityAll", data: {} },
+  );
+
+  // Regular checks for ChatGPT and Claude go out as batches hourly, and
+  // finished batches are collected every 15 minutes.
+  await catalogQueue().upsertJobScheduler(
+    "batch-submit",
+    { pattern: "35 * * * *" },
+    { name: "batchSubmit", data: {} },
+  );
+  await catalogQueue().upsertJobScheduler(
+    "batch-poll",
+    { pattern: "*/15 * * * *" },
+    { name: "batchPoll", data: {} },
   );
 
   const worker = new Worker(CATALOG_QUEUE, handle, {
