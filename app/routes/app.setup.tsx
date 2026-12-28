@@ -206,10 +206,14 @@ function Stepper({ current }: { current: number }) {
                   >
                     {done ? "✓" : n}
                   </div>
-                  <s-stack direction="block" gap="none">
-                    <s-text type="strong">{s.title}</s-text>
-                    <s-text color="subdued">{s.detail}</s-text>
-                  </s-stack>
+                  <div style={{ lineHeight: 1.35 }}>
+                    <div style={{ fontSize: "0.9375rem", fontWeight: 650 }}>
+                      {s.title}
+                    </div>
+                    <div style={{ fontSize: "0.8125rem", color: "#616161" }}>
+                      {s.detail}
+                    </div>
+                  </div>
                 </s-stack>
               </s-stack>
             );
@@ -234,11 +238,31 @@ function Card({
   return (
     <s-section>
       <s-stack direction="block" gap="base">
-        <s-stack direction="block" gap="small-200">
-          <s-text color="subdued">{eyebrow.toUpperCase()}</s-text>
-          <s-heading>{title}</s-heading>
-          <s-paragraph color="subdued">{intro}</s-paragraph>
-        </s-stack>
+        <div>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              fontWeight: 650,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "#616161",
+            }}
+          >
+            {eyebrow}
+          </div>
+          <h2
+            style={{
+              margin: "6px 0 6px",
+              fontSize: "1.75rem",
+              lineHeight: 1.2,
+              fontWeight: 700,
+              letterSpacing: "-0.01em",
+            }}
+          >
+            {title}
+          </h2>
+          <div style={{ fontSize: "0.9375rem", color: "#4a4a4a" }}>{intro}</div>
+        </div>
         <s-divider />
         {children}
       </s-stack>
@@ -302,10 +326,14 @@ function ScanRow({
           >
             {icon}
           </div>
-          <s-stack direction="block" gap="none">
-            <s-text>{label}</s-text>
-            <s-text color="subdued">{detail}</s-text>
-          </s-stack>
+          <div style={{ lineHeight: 1.4 }}>
+            <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+              {label}
+            </div>
+            <div style={{ fontSize: "0.875rem", color: "#616161" }}>
+              {detail}
+            </div>
+          </div>
         </s-stack>
         <s-badge tone={BADGE[state].tone}>{BADGE[state].label}</s-badge>
       </s-stack>
@@ -341,7 +369,31 @@ export default function Setup() {
           justifyContent="space-between"
           alignItems="center"
         >
-          <s-text color="subdued">Step {step} of 4</s-text>
+          <div>
+            <div
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 600,
+                color: "#616161",
+              }}
+            >
+              Step {step} of 4
+            </div>
+            <div
+              style={{
+                fontSize: "2.25rem",
+                lineHeight: 1.15,
+                fontWeight: 700,
+                letterSpacing: "-0.02em",
+                marginTop: 4,
+              }}
+            >
+              {STEPS[step - 1].title}
+            </div>
+            <div style={{ fontSize: "1rem", color: "#616161", marginTop: 4 }}>
+              {STEPS[step - 1].detail}
+            </div>
+          </div>
           <Form method="post">
             <input type="hidden" name="intent" value="later" />
             <s-button type="submit" variant="tertiary" disabled={busy}>
@@ -423,18 +475,18 @@ export default function Setup() {
                 justifyContent="space-between"
                 alignItems="center"
               >
-                <s-stack direction="block" gap="none">
-                  <s-text type="strong">
+                <div>
+                  <div style={{ fontSize: "1.25rem", fontWeight: 700 }}>
                     {data.profileStatus === "READY"
                       ? `${data.storeName} is ready`
                       : `Analyzing ${data.storeName}`}
-                  </s-text>
-                  <s-text color="subdued">
+                  </div>
+                  <div style={{ fontSize: "0.9375rem", color: "#616161" }}>
                     Turning your products and content into a profile of your
                     business.
-                  </s-text>
-                </s-stack>
-                <span style={{ fontSize: "2rem", fontWeight: 650 }}>
+                  </div>
+                </div>
+                <span style={{ fontSize: "2.25rem", fontWeight: 700 }}>
                   {percent}%
                 </span>
               </s-stack>
