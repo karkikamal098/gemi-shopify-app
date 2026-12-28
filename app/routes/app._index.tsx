@@ -47,6 +47,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         indexNowSubmitted: true,
         indexNowLastStatus: true,
         indexNowLastSubmitAt: true,
+        setupDoneAt: true,
+        setupSkippedAt: true,
       },
     }),
     db.storeCheck.findUnique({
@@ -61,9 +63,15 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     trafficSummary(shop, 30),
   ]);
 
+  // First visit after choosing a plan: the setup flow comes first.
+  if (shopRow && !shopRow.setupDoneAt && !shopRow.setupSkippedAt) {
+    throw admin.redirect("/app/setup");
+  }
+
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
     aiAvailable: aiDraftsAvailable(),
+    setupOpen: Boolean(shopRow && !shopRow.setupDoneAt),
     plan,
     readiness,
     sync: sync
@@ -293,6 +301,14 @@ export default function Index() {
       <s-button slot="primary-action" href="/app/fixes">
         See all fixes
       </s-button>
+
+      {data.setupOpen ? (
+        <s-banner tone="info" heading="Finish setting up Gemi">
+          Choose your market, review your store profile and pick the questions
+          to track. It takes about two minutes.{" "}
+          <s-link href="/app/setup">Continue setup</s-link>
+        </s-banner>
+      ) : null}
 
       {!setupComplete ? (
         <s-section

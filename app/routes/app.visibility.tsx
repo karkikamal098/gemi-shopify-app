@@ -224,6 +224,10 @@ export default function Visibility() {
 
   return (
     <s-page heading="AI visibility">
+      <s-paragraph color="subdued">
+        Whether AI assistants name your store when shoppers ask about products
+        like yours, which brands they name instead, and how they describe you.
+      </s-paragraph>
       {engines.length === 0 ? (
         <s-banner tone="info" heading="Tracking starts soon">
           You can add prompts now. Gemi will start asking AI assistants about

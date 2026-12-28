@@ -33,6 +33,7 @@ export interface ContentFacts {
     url: string | null;
   }[];
   policies: { refund: string; shipping: string }; // plain text, shortened
+  profile?: string; // the store profile the merchant reviewed in setup
 }
 
 export interface ContentPrompt {
@@ -59,6 +60,7 @@ function factsBlock(f: ContentFacts): string {
   return [
     `Store: ${f.shopName} (${f.shopUrl})`,
     `Topic: ${f.topic}`,
+    f.profile ? `About the store (reviewed by the owner):\n${f.profile}` : null,
     f.notes ? `Notes from the store owner: ${f.notes}` : null,
     products ? `Products:\n${products}` : null,
     f.policies.refund ? `Refund policy: ${f.policies.refund}` : null,

@@ -49,6 +49,13 @@ Built on Shopify's official React Router app template.
 - Only products whose content changed (or were deleted) are submitted, batched every 5 minutes per store, up to 10,000 URLs per request
 - Paused for password-protected stores; 429 retried; 403 (key not reachable, e.g. app proxy path renamed) shown on the Home page
 
+**Setup flow** (`app/routes/app.setup.tsx`, shown on first open; "Finish later" goes to Home, which offers to continue)
+
+1. Markets: the store's language and main selling country. Every plan has one main market; Pro can give prompts their own
+2. Store scan: products (waits for the catalog sync), collections, pages, policies and homepage, shown live with Done / In progress / Unavailable
+3. Your profile: 5 short sections drafted by AI from the scan (one call per store), edited by the merchant; Content studio uses it
+4. Questions: 10 suggested shopper questions in the store's language; ticked ones are tracked and checked live right away
+
 **Step 6: AI visibility tracking** (switched on per assistant by API keys in `.env`)
 
 - Merchants track shopper questions; Gemi asks ChatGPT (OpenAI Responses API with web search), Gemini (Google Search grounding), Perplexity (Agent API, `perplexity/sonar`), and model-only Claude, Grok (xAI Responses API) and Meta AI (Meta Model API, contributor tier). Default models: `gpt-5.4-mini`, `gemini-2.5-flash`, `perplexity/sonar`, `claude-haiku-5-5`, `grok-4.3`, `muse-spark-1.3-contributor` (override with `*_MODEL`) and records: mentioned or not, list position, own site cited, competitors named, source URLs

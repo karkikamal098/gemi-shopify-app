@@ -1,3 +1,4 @@
+import { profileText, type ProfileSections } from "../setup/profile";
 import { formatResetDate, nextReset, periodStart } from "../visibility/budget";
 import db from "../../db.server";
 import { unauthenticated } from "../../shopify.server";
@@ -233,6 +234,10 @@ export async function draftContent(
         ? `Shopping at ${info.name}`
         : (draft.topic.split(" > ").pop() ?? draft.topic),
       notes: draft.notes,
+      profile: profileText(
+        ((await db.storeProfile.findUnique({ where: { shop } }))?.sections ??
+          null) as Partial<ProfileSections> | null,
+      ),
       products: details
         .filter((d): d is NonNullable<typeof d> => Boolean(d))
         .map((d) => {

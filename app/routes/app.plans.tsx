@@ -15,7 +15,15 @@ import { authenticate, isBillingTest } from "../shopify.server";
 import { getActivePlan, chargesAreTest } from "../lib/billing.server";
 import { describeBillingError } from "../lib/billing-error";
 import { getRemainingTrialDays } from "../lib/trial.server";
-import { PLANS, TRIAL_DAYS, isPlanName } from "../lib/plans";
+import {
+  PLANS,
+  PLAN_LIMITS,
+  PLAN_NAMES,
+  TRIAL_DAYS,
+  isPlanName,
+  planHasFeature,
+  type PlanName,
+} from "../lib/plans";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const admin = await authenticate.admin(request);
@@ -63,6 +71,64 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   return null;
 };
+
+type CompareRow =
+  | { group: string }
+  | { label: string; value: (plan: PlanName) => string | boolean };
+
+const n = (value: number) => value.toLocaleString("en-US");
+const all = () => true;
+
+// Every value comes from plans.ts, so this table can't drift from billing.
+const COMPARE_ROWS: CompareRow[] = [
+  { label: "Products covered", value: () => "All" },
+  { label: "Tracked prompts", value: (p) => n(PLAN_LIMITS[p].prompts) },
+  { label: "AI assistants", value: (p) => n(PLAN_LIMITS[p].engines) },
+  {
+    label: "Model-only questions a month",
+    value: (p) => n(PLAN_LIMITS[p].modelChecks),
+  },
+  {
+    label: "Live web-search questions a month",
+    value: (p) => n(PLAN_LIMITS[p].liveChecks),
+  },
+  {
+    label: "AI product drafts a month",
+    value: (p) => n(PLAN_LIMITS[p].aiDrafts),
+  },
+  {
+    label: "Content drafts a month",
+    value: (p) =>
+      PLAN_LIMITS[p].contentDrafts ? n(PLAN_LIMITS[p].contentDrafts) : false,
+  },
+  { group: "AI visibility" },
+  { label: "Visibility reporting", value: all },
+  { label: "Brand Perception", value: all },
+  { label: "Competitors and sources", value: all },
+  { label: "Check now", value: all },
+  {
+    label: "Accuracy Guard (wrong prices and policies)",
+    value: (p) => planHasFeature(p, "accuracy"),
+  },
+  {
+    label: "Other markets and languages",
+    value: (p) => planHasFeature(p, "markets"),
+  },
+  { group: "AI readiness" },
+  { label: "AI Readiness score and fix list", value: all },
+  { label: "Structured data (JSON-LD)", value: all },
+  { label: "llms.txt, agents.md and robots.txt checks", value: all },
+  { label: "IndexNow (Bing, Yandex and others)", value: all },
+  { label: "AI product fixes with undo", value: all },
+  { group: "Content and feeds" },
+  { label: "Content studio", value: (p) => planHasFeature(p, "content") },
+  {
+    label: "ChatGPT product feed, CSV and issue report",
+    value: (p) => planHasFeature(p, "feed"),
+  },
+  { group: "Traffic" },
+  { label: "AI traffic and revenue by assistant", value: all },
+];
 
 const FAQ = [
   {
@@ -219,6 +285,53 @@ export default function Plans() {
           })}
         </s-grid>
       </s-query-container>
+
+      <s-section heading="Compare plans">
+        <s-table>
+          <s-table-header-row>
+            <s-table-header>Feature</s-table-header>
+            {PLAN_NAMES.map((name) => (
+              <s-table-header key={name}>{name}</s-table-header>
+            ))}
+          </s-table-header-row>
+          <s-table-body>
+            {COMPARE_ROWS.map((row) =>
+              "group" in row ? (
+                <s-table-row key={row.group}>
+                  <s-table-cell>
+                    <s-text type="strong">{row.group}</s-text>
+                  </s-table-cell>
+                  {PLAN_NAMES.map((name) => (
+                    <s-table-cell key={name} />
+                  ))}
+                </s-table-row>
+              ) : (
+                <s-table-row key={row.label}>
+                  <s-table-cell>{row.label}</s-table-cell>
+                  {PLAN_NAMES.map((name) => {
+                    const value = row.value(name);
+                    return (
+                      <s-table-cell key={name}>
+                        {value === true ? (
+                          <s-icon type="check" tone="success" />
+                        ) : value === false ? (
+                          <s-text color="subdued">—</s-text>
+                        ) : (
+                          value
+                        )}
+                      </s-table-cell>
+                    );
+                  })}
+                </s-table-row>
+              ),
+            )}
+          </s-table-body>
+        </s-table>
+        <s-text color="subdued">
+          Monthly limits reset on the 1st of each month. All charges are billed
+          in USD through Shopify.
+        </s-text>
+      </s-section>
 
       <s-section heading="Questions">
         <s-stack direction="block" gap="base">

@@ -350,6 +350,12 @@ const STARTER_PROMPTS = 3;
  * so a new store sees results without typing anything. Runs once per store.
  */
 export async function addStarterPrompts(shop: string) {
+  // While setup is open, the merchant picks questions there (step 4).
+  const setup = await db.shop.findUnique({
+    where: { shop },
+    select: { setupDoneAt: true, setupSkippedAt: true },
+  });
+  if (!setup?.setupDoneAt && !setup?.setupSkippedAt) return;
   const claimed = await db.shop.updateMany({
     where: { shop, starterPromptsAdded: false },
     data: { starterPromptsAdded: true },
@@ -416,14 +422,26 @@ export async function runPrompt(
   }
 }
 
-/** Markets are Pro only: after a downgrade, prompts run without one. */
+/**
+ * Every plan has one main market (set in setup). Pro can give a prompt its own
+ * market; after a downgrade, prompts fall back to the main one.
+ */
 export async function marketFor(
   shop: string,
   prompt: { country: string | null; language: string | null },
 ): Promise<Market | null> {
   const markets = (await limitsFor(shop))?.markets ?? false;
-  return markets
-    ? { country: prompt.country, language: prompt.language }
+  if (markets && (prompt.country || prompt.language))
+    return { country: prompt.country, language: prompt.language };
+  const main = await db.shop.findUnique({
+    where: { shop },
+    select: { country: true, language: true },
+  });
+  // English is the default language, so it needs no instruction.
+  const language =
+    main?.language && main.language !== "en" ? main.language : null;
+  return main?.country || language
+    ? { country: main?.country ?? null, language }
     : null;
 }
 

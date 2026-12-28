@@ -51,6 +51,11 @@ model Shop {
   trialEndsAt          DateTime? // end of the current subscription's free trial
   brandNames           String[] // names to look for in AI answers (store name, domain)
   starterPromptsAdded  Boolean   @default(false) // 3 suggested prompts added after the first scan
+  // Setup flow and main market (every plan; Pro can add more per prompt)
+  language             String? // ISO language code, e.g. "en"
+  country              String? // ISO country code, e.g. "US"
+  setupDoneAt          DateTime?
+  setupSkippedAt       DateTime? // "Finish later"
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -325,6 +330,20 @@ model ProductFeed {
   error       String?
   generatedAt DateTime?
   startedAt   DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+// Store profile from the setup flow: what Gemi read in the store (scan), five
+// short sections the merchant reviews, and suggested shopper questions.
+model StoreProfile {
+  shop        String    @id
+  status      String // SCANNING | READY | FAILED
+  scan        Json // ScanState: one state per scan step
+  sections    Json? // ProfileSections
+  questions   String[]
+  error       String?
+  startedAt   DateTime  @default(now())
+  generatedAt DateTime?
   updatedAt   DateTime  @updatedAt
 }
 

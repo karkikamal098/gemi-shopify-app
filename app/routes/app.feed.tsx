@@ -126,6 +126,10 @@ export default function Feed() {
 
   return (
     <s-page heading="ChatGPT product feed">
+      <s-paragraph color="subdued">
+        Your catalog in OpenAI&apos;s product feed format, rebuilt every night,
+        with a report of what to fix.
+      </s-paragraph>
       {result ? (
         <s-banner tone={result.ok ? "success" : "critical"} dismissible>
           {result.message}

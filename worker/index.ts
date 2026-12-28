@@ -29,6 +29,7 @@ import {
 } from "../app/lib/visibility/visibility.server";
 import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
 import { pollBatches, submitBatches } from "../app/lib/visibility/batch.server";
+import { draftProfile } from "../app/lib/setup/profile.server";
 import {
   draftPerception,
   requestAllPerceptions,
@@ -212,6 +213,7 @@ async function main() {
       const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       // Content studio drafts share this queue and its rate limit.
       if (job.name === "content") return draftContent(job.data, lastAttempt);
+      if (job.name === "profile") return draftProfile(job.data, lastAttempt);
       if (job.name === "perception")
         return draftPerception(job.data, lastAttempt);
       return draftFix(job.data, lastAttempt);
