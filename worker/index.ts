@@ -1,6 +1,7 @@
 // Gemi background worker. Runs separately from the web app:
 //   npm run worker            (development)
 //   docker compose: "worker" service (production)
+import "./env";
 import { Worker, type Job } from "bullmq";
 
 import {
