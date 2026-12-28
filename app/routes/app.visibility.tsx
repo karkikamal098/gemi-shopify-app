@@ -16,6 +16,11 @@ import { COUNTRIES, LANGUAGES, cleanMarket, marketLabel } from "../lib/markets";
 import { authenticate } from "../shopify.server";
 import { ENGINES } from "../lib/visibility/engines";
 import {
+  latestMentions,
+  perceptionFor,
+  requestPerception,
+} from "../lib/visibility/perception.server";
+import {
   formatResetDate,
   modelIntervalDays,
   nearLimit,
@@ -55,9 +60,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       marketSummaries(shop),
     ]);
   const budgets = limits ? await checkBudgets(shop, limits) : null;
+  // First summary as soon as there's enough to go on; then weekly.
+  if (limits) await requestPerception(shop);
+  const [perception, mentions] = await Promise.all([
+    perceptionFor(shop),
+    latestMentions(shop),
+  ]);
 
   return {
     limits,
+    perception:
+      perception?.status === "READY" && perception.summary
+        ? {
+            summary: perception.summary,
+            tone: perception.tone ?? "neutral",
+            praises: perception.praises as string[],
+            concerns: perception.concerns as string[],
+            basedOn: perception.basedOn,
+            generatedAt: perception.generatedAt?.toISOString() ?? null,
+          }
+        : null,
+    perceptionPending: perception?.status === "BUILDING",
+    mentions,
     budgets: budgets
       ? {
           model: budgets.model,
@@ -165,6 +189,9 @@ function ResultBadge({
 export default function Visibility() {
   const {
     limits,
+    perception,
+    perceptionPending,
+    mentions,
     budgets,
     engines,
     prompts,
@@ -253,6 +280,90 @@ export default function Visibility() {
               ))}
             </s-grid>
           </s-query-container>
+        </s-section>
+      ) : null}
+
+      {perception || mentions.length > 0 ? (
+        <s-section heading="How AI describes your store">
+          <s-stack direction="block" gap="base">
+            {perception ? (
+              <>
+                <s-stack direction="inline" gap="small-200" alignItems="center">
+                  <s-badge
+                    tone={
+                      perception.tone === "positive"
+                        ? "success"
+                        : perception.tone === "negative"
+                          ? "critical"
+                          : perception.tone === "mixed"
+                            ? "caution"
+                            : undefined
+                    }
+                  >
+                    {perception.tone.charAt(0).toUpperCase() +
+                      perception.tone.slice(1)}
+                  </s-badge>
+                  <s-text color="subdued">
+                    Based on {perception.basedOn} answers from the last 30 days
+                    {perception.generatedAt
+                      ? `, summarised ${new Date(perception.generatedAt).toLocaleDateString()}`
+                      : ""}
+                  </s-text>
+                </s-stack>
+                <s-paragraph>{perception.summary}</s-paragraph>
+                <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                  <s-stack direction="block" gap="small-200">
+                    <s-text type="strong">What AI says in your favour</s-text>
+                    {perception.praises.length ? (
+                      <s-unordered-list>
+                        {perception.praises.map((p: string) => (
+                          <s-list-item key={p}>{p}</s-list-item>
+                        ))}
+                      </s-unordered-list>
+                    ) : (
+                      <s-text color="subdued">Nothing specific yet.</s-text>
+                    )}
+                  </s-stack>
+                  <s-stack direction="block" gap="small-200">
+                    <s-text type="strong">
+                      Doubts or drawbacks it mentions
+                    </s-text>
+                    {perception.concerns.length ? (
+                      <s-unordered-list>
+                        {perception.concerns.map((c: string) => (
+                          <s-list-item key={c}>{c}</s-list-item>
+                        ))}
+                      </s-unordered-list>
+                    ) : (
+                      <s-text color="subdued">None found.</s-text>
+                    )}
+                  </s-stack>
+                </s-grid>
+              </>
+            ) : (
+              <s-text color="subdued">
+                {perceptionPending
+                  ? "Writing a summary of how AI describes your store. Refresh in a minute."
+                  : "A summary appears once AI assistants have mentioned your store a few times."}
+              </s-text>
+            )}
+            {mentions.length > 0 ? (
+              <s-stack direction="block" gap="small-200">
+                <s-text type="strong">Latest mention by each assistant</s-text>
+                {mentions.map((m) => (
+                  <s-box
+                    key={m.engine}
+                    padding="small-200"
+                    background="subdued"
+                    borderRadius="base"
+                  >
+                    <s-text color="subdued">{m.engine}: </s-text>
+                    <s-text>&ldquo;{m.excerpt}&rdquo;</s-text>
+                  </s-box>
+                ))}
+              </s-stack>
+            ) : null}
+          </s-stack>
         </s-section>
       ) : null}
 

@@ -171,7 +171,7 @@ export function storeIssues(check: StoreCheckResult): StoreIssue[] {
       title: "robots.txt blocks AI crawlers",
       why: `These AI crawlers can't read your store: ${check.blockedAiBots.join(", ")}.`,
       howToFix:
-        "Edit robots.txt.liquid in your theme (or remove the app that changed it) so these crawlers are allowed.",
+        "Put back Shopify's default robots.txt, which allows AI crawlers. The steps are below.",
     });
   }
   if (check.schemaEmbedEnabled === false) {

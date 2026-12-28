@@ -11,8 +11,12 @@ import { addCatalogJob, enqueuePollBulk, jobId } from "../queue.server";
 import { isPlanName, planHasFeature } from "../plans";
 import {
   FEED_BULK_QUERY,
+  addFeedIssues,
+  emptyIssueReport,
+  feedIssues,
   feedRows,
   groupFeedLines,
+  type FeedIssueReport,
   type FeedShop,
 } from "./feed";
 
@@ -66,6 +70,7 @@ export interface FeedStatus {
   error: string | null;
   generatedAt: Date | null;
   startedAt: Date | null;
+  issues: FeedIssueReport | null;
 }
 
 export async function feedStatus(shop: string): Promise<FeedStatus> {
@@ -86,6 +91,7 @@ export async function feedStatus(shop: string): Promise<FeedStatus> {
       : feed.error,
     generatedAt: feed.generatedAt,
     startedAt: feed.startedAt,
+    issues: (feed.issues as FeedIssueReport | null) ?? null,
   };
 }
 
@@ -214,6 +220,7 @@ export async function buildFeedFromBulk(shop: string, url: string | null) {
   let rows = 0;
   let products = 0;
   let skipped = 0;
+  const issues = emptyIssueReport();
   if (url) {
     const response = await fetch(url);
     if (!response.ok || !response.body)
@@ -224,6 +231,7 @@ export async function buildFeedFromBulk(shop: string, url: string | null) {
     });
     for await (const group of groupFeedLines(lines)) {
       const result = feedRows(group, shopInfo);
+      addFeedIssues(issues, group, feedIssues(group, result));
       if (result.skipped) {
         skipped++;
         continue;
@@ -250,6 +258,7 @@ export async function buildFeedFromBulk(shop: string, url: string | null) {
       rows,
       products,
       skipped,
+      issues: issues as unknown as object,
       error: null,
       generatedAt: new Date(),
     },

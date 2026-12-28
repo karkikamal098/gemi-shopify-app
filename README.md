@@ -66,6 +66,7 @@ Built on Shopify's official React Router app template.
   - Regular ChatGPT and Claude checks go through the OpenAI and Anthropic Batch APIs (half price, within 24 h): submitted hourly, collected every 15 minutes; anything a batch can't answer falls back to a normal check. `AI_BATCH=off` runs them right away
   - Gemini's Google Search grounding has a free daily allowance before it is billed
 - A warning banner appears at 80% of a monthly budget, with the reset date
+- Brand Perception (all plans): a weekly AI summary of how assistants describe the store (tone, what they praise, doubts they raise), written from the sentences in answers that mention it, plus the latest mention from each assistant
 - Separate queue with a global rate limit; failed or rate-limited calls are retried and never counted as "not mentioned"
 - Prompt ideas generated from the store's own catalog (no AI needed)
 - With no keys set, the page explains tracking starts soon and merchants can already add prompts
@@ -87,9 +88,10 @@ Built on Shopify's official React Router app template.
 
 **ChatGPT product feed (Pro)**
 
+- Feed issues report from each build: products left out (not on the Online Store, no image, no price) and products missing a category, description or SKU, or out of stock, with example products linked to Shopify admin
 - One row per variant in OpenAI's product feed format (JSONL): title, plain-text description, link, brand, seller, images, price and sale price, availability, options, ratings and return policy
 - Built from its own bulk export, streamed and gzipped; rebuilt nightly at 05:23 UTC and on demand (once an hour)
-- Served at `/feed/<secret token>.jsonl`; the merchant can replace the address; stops when the store leaves Pro or uninstalls
+- Served at `/feed/<secret token>.jsonl`, and as CSV at `/feed/<secret token>.csv`; the merchant can replace the address; stops when the store leaves Pro or uninstalls
 
 **Accuracy Guard (Growth and Pro)**
 

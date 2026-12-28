@@ -13,6 +13,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import { authenticate } from "../shopify.server";
 import { cheapestPlanWith } from "../lib/plans";
+import { FEED_ISSUES, type FeedIssueCode } from "../lib/feed/feed";
 import {
   MANUAL_REBUILD_GAP_MS,
   enqueueFeedBuild,
@@ -31,6 +32,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       requiredPlan: cheapestPlanWith("feed"),
       feed: null,
       feedUrl: null,
+      csvUrl: null,
     };
 
   const feed = await feedStatus(shop);
@@ -45,6 +47,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       status: feed.status === "NEVER" ? "BUILDING" : feed.status,
     },
     feedUrl: `${base}/feed/${feed.token}.jsonl`,
+    csvUrl: `${base}/feed/${feed.token}.csv`,
   };
 };
 
@@ -94,7 +97,7 @@ function formatBytes(bytes: number) {
 }
 
 export default function Feed() {
-  const { allowed, requiredPlan, feed, feedUrl } =
+  const { allowed, requiredPlan, feed, feedUrl, csvUrl } =
     useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
@@ -167,9 +170,16 @@ export default function Feed() {
           <s-text-field label="Feed address" value={feedUrl} readOnly />
           <s-stack direction="inline" gap="small-200">
             {feed.generatedAt ? (
-              <s-button href={feedUrl} target="_blank">
-                Download
-              </s-button>
+              <>
+                <s-button href={feedUrl} target="_blank">
+                  Download
+                </s-button>
+                {csvUrl ? (
+                  <s-button href={csvUrl} target="_blank">
+                    Download CSV
+                  </s-button>
+                ) : null}
+              </>
             ) : null}
             <Form method="post">
               <input type="hidden" name="intent" value="rebuild" />
@@ -189,6 +199,64 @@ export default function Feed() {
           </s-stack>
         </s-stack>
       </s-section>
+
+      {feed.issues && Object.keys(feed.issues.counts).length > 0 ? (
+        <s-section heading="Feed issues">
+          <s-stack direction="block" gap="base">
+            <s-text color="subdued">
+              From the last build. Fixing these in Shopify helps ChatGPT match
+              and show your products; the feed picks up the changes tonight.
+            </s-text>
+            <s-table>
+              <s-table-header-row>
+                <s-table-header>Issue</s-table-header>
+                <s-table-header format="numeric">Products</s-table-header>
+                <s-table-header>What to do</s-table-header>
+                <s-table-header>Examples</s-table-header>
+              </s-table-header-row>
+              <s-table-body>
+                {(Object.keys(FEED_ISSUES) as FeedIssueCode[])
+                  .filter((code) => feed.issues?.counts[code])
+                  .map((code) => (
+                    <s-table-row key={code}>
+                      <s-table-cell>
+                        <s-stack direction="block" gap="small-300">
+                          <s-text>{FEED_ISSUES[code].label}</s-text>
+                          {FEED_ISSUES[code].leftOut ? (
+                            <s-badge tone="critical">Left out of feed</s-badge>
+                          ) : (
+                            <s-badge tone="caution">
+                              In feed, incomplete
+                            </s-badge>
+                          )}
+                        </s-stack>
+                      </s-table-cell>
+                      <s-table-cell>
+                        {(feed.issues?.counts[code] ?? 0).toLocaleString()}
+                      </s-table-cell>
+                      <s-table-cell>{FEED_ISSUES[code].fix}</s-table-cell>
+                      <s-table-cell>
+                        <s-stack direction="block" gap="small-300">
+                          {(feed.issues?.examples ?? [])
+                            .filter((e) => e.code === code)
+                            .slice(0, 3)
+                            .map((e) => (
+                              <s-link
+                                key={e.productId}
+                                href={`shopify://admin/products/${e.productId}`}
+                              >
+                                {e.title}
+                              </s-link>
+                            ))}
+                        </s-stack>
+                      </s-table-cell>
+                    </s-table-row>
+                  ))}
+              </s-table-body>
+            </s-table>
+          </s-stack>
+        </s-section>
+      ) : null}
 
       <s-section heading="Getting it into ChatGPT">
         <s-ordered-list>

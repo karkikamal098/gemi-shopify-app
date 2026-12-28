@@ -29,6 +29,10 @@ import {
 } from "../app/lib/visibility/visibility.server";
 import { FIX_QUEUE, draftFix } from "../app/lib/fixes/fixes.server";
 import { pollBatches, submitBatches } from "../app/lib/visibility/batch.server";
+import {
+  draftPerception,
+  requestAllPerceptions,
+} from "../app/lib/visibility/perception.server";
 import { draftContent } from "../app/lib/content/content.server";
 import { feedShops, startFeedBuild } from "../app/lib/feed/feed.server";
 import { runAlertCheck, sendDailySummary } from "../app/lib/ops/health.server";
@@ -105,6 +109,8 @@ async function handle(job: Job) {
       );
       return { queued: shops.length };
     }
+    case "perceptionAll":
+      return requestAllPerceptions(await activeShops());
     case "batchSubmit":
       return submitBatches();
     case "batchPoll":
@@ -154,6 +160,13 @@ async function main() {
     { name: "visibilityAll", data: {} },
   );
 
+  // Brand Perception summaries, weekly on Mondays at 06:29 UTC.
+  await catalogQueue().upsertJobScheduler(
+    "perception-weekly",
+    { pattern: "29 6 * * 1" },
+    { name: "perceptionAll", data: {} },
+  );
+
   // Regular checks for ChatGPT and Claude go out as batches hourly, and
   // finished batches are collected every 15 minutes.
   await catalogQueue().upsertJobScheduler(
@@ -198,9 +211,10 @@ async function main() {
     async (job: Job) => {
       const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
       // Content studio drafts share this queue and its rate limit.
-      return job.name === "content"
-        ? draftContent(job.data, lastAttempt)
-        : draftFix(job.data, lastAttempt);
+      if (job.name === "content") return draftContent(job.data, lastAttempt);
+      if (job.name === "perception")
+        return draftPerception(job.data, lastAttempt);
+      return draftFix(job.data, lastAttempt);
     },
     {
       connection: redisConnection(),

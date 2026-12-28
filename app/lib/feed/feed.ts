@@ -296,3 +296,171 @@ export async function* groupFeedLines(
   }
   if (current) yield current;
 }
+
+// ---------------------------------------------------------------------------
+// Feed issue report: products left out, and products in the feed that are
+// missing fields ChatGPT uses to match and show them.
+// ---------------------------------------------------------------------------
+
+export type FeedIssueCode =
+  | "not_on_store"
+  | "no_image"
+  | "no_price"
+  | "no_category"
+  | "no_description"
+  | "no_sku"
+  | "out_of_stock";
+
+export const FEED_ISSUES: Record<
+  FeedIssueCode,
+  { label: string; leftOut: boolean; fix: string }
+> = {
+  not_on_store: {
+    label: "Not on the Online Store",
+    leftOut: true,
+    fix: "Make the product available on the Online Store sales channel.",
+  },
+  no_image: {
+    label: "No image",
+    leftOut: true,
+    fix: "Add at least one product image.",
+  },
+  no_price: {
+    label: "No variant with a price",
+    leftOut: true,
+    fix: "Give at least one variant a price above zero.",
+  },
+  no_category: {
+    label: "No Shopify category",
+    leftOut: false,
+    fix: "Choose a product category, so ChatGPT knows what the product is.",
+  },
+  no_description: {
+    label: "No description (the title is used instead)",
+    leftOut: false,
+    fix: "Write a description; ChatGPT matches products on it.",
+  },
+  no_sku: {
+    label: "No SKU on any variant",
+    leftOut: false,
+    fix: "Add SKUs, so each variant has a stable product code.",
+  },
+  out_of_stock: {
+    label: "Every variant out of stock",
+    leftOut: false,
+    fix: "Restock it, or leave it: it's listed as out of stock.",
+  },
+};
+
+const SKIP_CODES: Record<string, FeedIssueCode> = {
+  "not on the Online Store": "not_on_store",
+  "no image": "no_image",
+  "no variant with a price": "no_price",
+};
+
+export function feedIssues(
+  group: FeedGroup,
+  result: RowsResult,
+): FeedIssueCode[] {
+  if (result.skipped) return [SKIP_CODES[result.skipped] ?? "no_price"];
+  const issues: FeedIssueCode[] = [];
+  const { product } = group;
+  if (!product.category?.fullName) issues.push("no_category");
+  if (!(product.description ?? "").trim()) issues.push("no_description");
+  if (result.rows.every((r) => !r.mpn)) issues.push("no_sku");
+  if (result.rows.every((r) => r.availability === "out_of_stock"))
+    issues.push("out_of_stock");
+  return issues;
+}
+
+export interface FeedIssueReport {
+  counts: Partial<Record<FeedIssueCode, number>>;
+  // A few products per issue, to link to in Shopify admin.
+  examples: { code: FeedIssueCode; productId: string; title: string }[];
+}
+
+const EXAMPLES_PER_ISSUE = 10;
+
+export function emptyIssueReport(): FeedIssueReport {
+  return { counts: {}, examples: [] };
+}
+
+export function addFeedIssues(
+  report: FeedIssueReport,
+  group: FeedGroup,
+  codes: FeedIssueCode[],
+) {
+  for (const code of codes) {
+    const count = (report.counts[code] ?? 0) + 1;
+    report.counts[code] = count;
+    if (count <= EXAMPLES_PER_ISSUE) {
+      report.examples.push({
+        code,
+        productId: group.product.legacyResourceId,
+        title: cut(group.product.title, 120),
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// CSV export of the feed, for spreadsheets and tools that don't read JSONL.
+// ---------------------------------------------------------------------------
+
+const CSV_COLUMNS = [
+  "item_id",
+  "title",
+  "description",
+  "url",
+  "brand",
+  "seller_name",
+  "seller_url",
+  "image_url",
+  "additional_image_urls",
+  "availability",
+  "price",
+  "sale_price",
+  "store_country",
+  "target_countries",
+  "condition",
+  "product_category",
+  "mpn",
+  "group_id",
+  "listing_has_variations",
+  "variant_dict",
+  "color",
+  "size",
+  "material",
+  "star_rating",
+  "review_count",
+  "return_policy",
+  "is_eligible_search",
+  "is_eligible_checkout",
+];
+
+function csvCell(value: unknown): string {
+  if (value === undefined || value === null) return "";
+  let text = Array.isArray(value)
+    ? value.join(",")
+    : typeof value === "object"
+      ? JSON.stringify(value)
+      : String(value);
+  // Spreadsheets run cells starting with these as formulas.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function feedCsv(jsonl: string): string {
+  const lines = [CSV_COLUMNS.join(",")];
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    let row: Record<string, unknown>;
+    try {
+      row = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    lines.push(CSV_COLUMNS.map((c) => csvCell(row[c])).join(","));
+  }
+  return `${lines.join("\r\n")}\r\n`;
+}

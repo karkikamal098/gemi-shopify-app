@@ -1,15 +1,31 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { gunzipSync } from "node:zlib";
 
+import { feedCsv } from "../lib/feed/feed";
 import { feedByToken } from "../lib/feed/feed.server";
 
-// Public ChatGPT product feed: /feed/<token>.jsonl
+// Public ChatGPT product feed: /feed/<token>.jsonl, or /feed/<token>.csv for
+// spreadsheets.
 // The long random token is the only access control, as with other product
 // feed URLs. Merchants can replace it from the Feed page at any time.
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
-  const token = (params.token ?? "").replace(/\.jsonl$/, "");
+  const raw = params.token ?? "";
+  const csv = raw.endsWith(".csv");
+  const token = raw.replace(/\.(jsonl|csv)$/, "");
   const feed = await feedByToken(token);
   if (!feed) return new Response("Not found", { status: 404 });
+
+  if (csv) {
+    return new Response(feedCsv(gunzipSync(feed.data).toString("utf8")), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="products.csv"',
+        "Last-Modified": feed.generatedAt.toUTCString(),
+        "Cache-Control": "private, max-age=600",
+        "X-Robots-Tag": "noindex",
+      },
+    });
+  }
 
   const headers = new Headers({
     "Content-Type": "application/jsonl; charset=utf-8",

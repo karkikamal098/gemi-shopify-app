@@ -319,11 +319,27 @@ model ProductFeed {
   rows        Int       @default(0)
   products    Int       @default(0)
   skipped     Int       @default(0)
+  issues      Json? // FeedIssueReport: counts per issue and a few example products
   bytes       Int       @default(0)
   data        Bytes? // gzipped JSONL
   error       String?
   generatedAt DateTime?
   startedAt   DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+// Brand Perception: a short AI summary of how assistants describe the store,
+// written weekly from the sentences in their answers that mention it.
+model BrandPerception {
+  shop        String    @id
+  status      String // BUILDING | READY | FAILED
+  summary     String?
+  tone        String? // positive | mixed | negative | neutral
+  praises     String[]
+  concerns    String[]
+  basedOn     Int       @default(0) // answers the summary was written from
+  error       String?
+  generatedAt DateTime?
   updatedAt   DateTime  @updatedAt
 }
 

@@ -88,6 +88,7 @@ export default function Fixes() {
                       {issue.howToFix}
                     </s-text>
                   </s-stack>
+                  {issue.key === "robots" ? <RobotsSteps /> : null}
                   {issue.key === "schema-embed" ? (
                     <s-button
                       variant="primary"
@@ -182,3 +183,59 @@ export default function Fixes() {
 export const headers: HeadersFunction = (headersArgs) => {
   return boundary.headers(headersArgs);
 };
+
+// Shopify's own default robots.txt.liquid. Gemi never writes theme files
+// (a Built for Shopify rule), so the merchant pastes it themselves.
+const DEFAULT_ROBOTS_LIQUID = `{% for group in robots.default_groups %}
+  {{- group.user_agent }}
+
+  {%- for rule in group.rules -%}
+    {{ rule }}
+  {%- endfor -%}
+
+  {%- if group.sitemap != blank -%}
+    {{ group.sitemap }}
+  {%- endif -%}
+{% endfor %}`;
+
+function RobotsSteps() {
+  return (
+    <s-box padding="base" background="subdued" borderRadius="base">
+      <s-stack direction="block" gap="small-200">
+        <s-text type="strong">How to put back the default robots.txt</s-text>
+        <s-ordered-list>
+          <s-list-item>
+            In Shopify admin, go to Online Store › Themes, click ⋯ next to your
+            live theme, then Edit code.
+          </s-list-item>
+          <s-list-item>
+            Open templates › robots.txt.liquid. (If you don&apos;t see it, an
+            app is changing robots.txt: remove or reconfigure that app.)
+          </s-list-item>
+          <s-list-item>
+            Replace everything in it with the code below, which is
+            Shopify&apos;s default, and click Save.
+          </s-list-item>
+          <s-list-item>
+            On Gemi&apos;s Home page, click Check again. AI crawlers should no
+            longer show as blocked.
+          </s-list-item>
+        </s-ordered-list>
+        <pre
+          style={{
+            whiteSpace: "pre-wrap",
+            fontFamily: "monospace",
+            fontSize: "0.8125rem",
+            margin: 0,
+          }}
+        >
+          {DEFAULT_ROBOTS_LIQUID}
+        </pre>
+        <s-text color="subdued">
+          Deleting robots.txt.liquid also restores the default. Back up the file
+          first if someone added rules on purpose.
+        </s-text>
+      </s-stack>
+    </s-box>
+  );
+}
