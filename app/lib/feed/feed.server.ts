@@ -119,48 +119,69 @@ export async function startFeedBuild(shop: string) {
   const sync = await db.catalogSync.create({
     data: { shop, kind: "FEED", status: "RUNNING" },
   });
-  await db.productFeed.update({
-    where: { shop },
-    data: { status: "BUILDING", startedAt: new Date(), error: null },
-  });
+  try {
+    await db.productFeed.update({
+      where: { shop },
+      data: { status: "BUILDING", startedAt: new Date(), error: null },
+    });
 
-  const admin = await adminFor(shop);
-  const result = await shopifyGraphql<{
-    bulkOperationRunQuery: {
-      bulkOperation: { id: string } | null;
-      userErrors: { message: string }[];
-    };
-  }>(
-    admin,
-    `#graphql
+    const admin = await adminFor(shop);
+    const result = await shopifyGraphql<{
+      bulkOperationRunQuery: {
+        bulkOperation: { id: string } | null;
+        userErrors: { message: string }[];
+      };
+    }>(
+      admin,
+      `#graphql
       mutation GemiBulkFeed($query: String!) {
         bulkOperationRunQuery(query: $query, groupObjects: false) {
           bulkOperation { id }
           userErrors { field message }
         }
       }`,
-    { query: FEED_BULK_QUERY },
-  );
-  const { bulkOperation, userErrors } = result.bulkOperationRunQuery;
-  if (!bulkOperation || userErrors.length) {
-    const message =
-      userErrors.map((e) => e.message).join("; ") ||
-      "Shopify didn't start the export";
+      { query: FEED_BULK_QUERY },
+    );
+    const { bulkOperation, userErrors } = result.bulkOperationRunQuery;
+    if (!bulkOperation || userErrors.length) {
+      const message =
+        userErrors.map((e) => e.message).join("; ") ||
+        "Shopify didn't start the export";
+      await db.catalogSync.update({
+        where: { id: sync.id },
+        data: { status: "FAILED", error: message, finishedAt: new Date() },
+      });
+      await failFeed(
+        shop,
+        `Shopify didn't start the export: ${message}. It will try again tonight.`,
+      );
+      return;
+    }
     await db.catalogSync.update({
       where: { id: sync.id },
-      data: { status: "FAILED", error: message, finishedAt: new Date() },
+      data: { bulkOperationId: bulkOperation.id },
     });
-    await failFeed(
-      shop,
-      `Shopify didn't start the export: ${message}. It will try again tonight.`,
-    );
-    return;
+    await enqueuePollBulk(shop, sync.id, 10_000);
+  } catch (error) {
+    // Don't leave the build "in progress": that would block the retries.
+    try {
+      await db.catalogSync.update({
+        where: { id: sync.id },
+        data: {
+          status: "FAILED",
+          error: String(error).slice(0, 500),
+          finishedAt: new Date(),
+        },
+      });
+      await failFeed(
+        shop,
+        "Shopify didn't start the export. It will try again tonight.",
+      );
+    } catch (saveError) {
+      console.error("Could not mark the feed build as failed:", saveError);
+    }
+    throw error; // the queue retries the job
   }
-  await db.catalogSync.update({
-    where: { id: sync.id },
-    data: { bulkOperationId: bulkOperation.id },
-  });
-  await enqueuePollBulk(shop, sync.id, 10_000);
 }
 
 export async function failFeed(shop: string, message: string) {

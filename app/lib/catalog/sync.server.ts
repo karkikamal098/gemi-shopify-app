@@ -25,6 +25,9 @@ import {
 } from "./products";
 
 const MAX_FULL_SYNC_ATTEMPTS = 3;
+// A first scan that failed is tried again on a later Home page visit, once the
+// job's own retries (about 3 minutes) are over.
+const INITIAL_SYNC_RETRY_MS = 10 * 60_000;
 const UPSERT_BATCH = 200;
 // Reconciliation pages through changed products; above this many it is
 // cheaper and safer to run a fresh bulk sync.
@@ -53,12 +56,19 @@ export async function latestSync(shop: string) {
 }
 
 /**
- * Queue the first full sync if the store has never had one. Safe to call on
- * every page load.
+ * Queue the first full sync if the store has never had one, or if it failed a
+ * while ago. Safe to call on every page load.
  */
 export async function ensureInitialSync(shop: string) {
   const existing = await db.catalogSync.findFirst({
-    where: { shop, kind: "FULL" },
+    where: {
+      shop,
+      kind: "FULL",
+      OR: [
+        { status: { not: "FAILED" } },
+        { startedAt: { gte: new Date(Date.now() - INITIAL_SYNC_RETRY_MS) } },
+      ],
+    },
   });
   if (!existing) await enqueueFullSync(shop);
 }
@@ -91,44 +101,66 @@ export async function startFullSync(shop: string, attempt = 1) {
     data: { shop, kind: "FULL", status: "RUNNING" },
   });
 
-  const admin = await adminFor(shop);
-  const result = await shopifyGraphql<{
-    bulkOperationRunQuery: {
-      bulkOperation: { id: string; status: string } | null;
-      userErrors: { field: string[] | null; message: string }[];
-    };
-  }>(
-    admin,
-    `#graphql
+  try {
+    const admin = await adminFor(shop);
+    const result = await shopifyGraphql<{
+      bulkOperationRunQuery: {
+        bulkOperation: { id: string; status: string } | null;
+        userErrors: { field: string[] | null; message: string }[];
+      };
+    }>(
+      admin,
+      `#graphql
       mutation GemiBulkProducts($query: String!) {
         bulkOperationRunQuery(query: $query, groupObjects: false) {
           bulkOperation { id status }
           userErrors { field message }
         }
       }`,
-    { query: BULK_PRODUCTS_QUERY },
-  );
+      { query: BULK_PRODUCTS_QUERY },
+    );
 
-  const { bulkOperation, userErrors } = result.bulkOperationRunQuery;
-  if (!bulkOperation || userErrors.length) {
-    const message =
-      userErrors.map((e) => e.message).join("; ") ||
-      "No bulk operation returned";
+    const { bulkOperation, userErrors } = result.bulkOperationRunQuery;
+    if (!bulkOperation || userErrors.length) {
+      const message =
+        userErrors.map((e) => e.message).join("; ") ||
+        "No bulk operation returned";
+      await db.catalogSync.update({
+        where: { id: sync.id },
+        data: { status: "FAILED", error: message, finishedAt: new Date() },
+      });
+      // Usually "a bulk operation is already running": try again later.
+      if (attempt < MAX_FULL_SYNC_ATTEMPTS)
+        await enqueueFullSync(shop, attempt + 1);
+      return;
+    }
+
     await db.catalogSync.update({
       where: { id: sync.id },
-      data: { status: "FAILED", error: message, finishedAt: new Date() },
+      data: { bulkOperationId: bulkOperation.id },
     });
-    // Usually "a bulk operation is already running": try again later.
-    if (attempt < MAX_FULL_SYNC_ATTEMPTS)
-      await enqueueFullSync(shop, attempt + 1);
-    return;
+    await enqueuePollBulk(shop, sync.id, 10_000);
+  } catch (error) {
+    // Without this the row stays RUNNING and blocks new scans for 24 hours.
+    await markSyncFailed(sync.id, error);
+    throw error; // the queue retries the job
   }
+}
 
-  await db.catalogSync.update({
-    where: { id: sync.id },
-    data: { bulkOperationId: bulkOperation.id },
-  });
-  await enqueuePollBulk(shop, sync.id, 10_000);
+/** Records a failure without hiding the original error if the save fails too. */
+async function markSyncFailed(syncId: string, error: unknown) {
+  try {
+    await db.catalogSync.update({
+      where: { id: syncId },
+      data: {
+        status: "FAILED",
+        error: String(error).slice(0, 500),
+        finishedAt: new Date(),
+      },
+    });
+  } catch (saveError) {
+    console.error("Could not mark the sync as failed:", saveError);
+  }
 }
 
 const RETRYABLE_BULK_ERRORS = new Set(["TIMEOUT", "INTERNAL_SERVER_ERROR"]);

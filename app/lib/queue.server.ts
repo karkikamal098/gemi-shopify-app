@@ -96,7 +96,12 @@ export async function enqueueFullSync(shop: string, attempt = 1) {
   await addCatalogJob(
     "fullSync",
     { shop, attempt },
-    { jobId: jobId("full", shop, String(attempt)), removeOnComplete: true },
+    // removeOnFail: a kept failed job has the same id and would block new scans.
+    {
+      jobId: jobId("full", shop, String(attempt)),
+      removeOnComplete: true,
+      removeOnFail: true,
+    },
   );
 }
 
