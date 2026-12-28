@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { cheapestPlanWith } from "../lib/plans";
 import { FEED_ISSUES, type FeedIssueCode } from "../lib/feed/feed";
@@ -105,6 +106,12 @@ export default function Feed() {
   if (!allowed || !feed || !feedUrl) {
     return (
       <s-page heading="ChatGPT product feed">
+        <PageHeader
+          title="ChatGPT product feed"
+          lead={
+            "Your catalog in OpenAI's product feed format, rebuilt every night, with a report of what to fix."
+          }
+        />
         <s-section>
           <s-stack direction="block" gap="base">
             <s-paragraph>
@@ -126,17 +133,20 @@ export default function Feed() {
 
   return (
     <s-page heading="ChatGPT product feed">
-      <s-paragraph color="subdued">
-        Your catalog in OpenAI&apos;s product feed format, rebuilt every night,
-        with a report of what to fix.
-      </s-paragraph>
+      <PageHeader
+        title="ChatGPT product feed"
+        lead={
+          "Your catalog in OpenAI's product feed format, rebuilt every night, with a report of what to fix."
+        }
+      />
       {result ? (
         <s-banner tone={result.ok ? "success" : "critical"} dismissible>
           {result.message}
         </s-banner>
       ) : null}
 
-      <s-section heading="Your feed">
+      <s-section>
+        <SectionTitle>Your feed</SectionTitle>
         <s-stack direction="block" gap="base">
           <s-stack direction="inline" gap="small-200" alignItems="center">
             {feed.status === "READY" ? (
@@ -205,7 +215,8 @@ export default function Feed() {
       </s-section>
 
       {feed.issues && Object.keys(feed.issues.counts).length > 0 ? (
-        <s-section heading="Feed issues">
+        <s-section>
+          <SectionTitle>Feed issues</SectionTitle>
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               From the last build. Fixing these in Shopify helps ChatGPT match
@@ -262,7 +273,8 @@ export default function Feed() {
         </s-section>
       ) : null}
 
-      <s-section heading="Getting it into ChatGPT">
+      <s-section>
+        <SectionTitle>Getting it into ChatGPT</SectionTitle>
         <s-ordered-list>
           <s-list-item>
             Apply to OpenAI&apos;s merchant program at{" "}

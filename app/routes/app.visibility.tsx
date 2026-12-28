@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import db from "../db.server";
 import { COUNTRIES, LANGUAGES, cleanMarket, marketLabel } from "../lib/markets";
 import { authenticate } from "../shopify.server";
@@ -224,10 +225,12 @@ export default function Visibility() {
 
   return (
     <s-page heading="AI visibility">
-      <s-paragraph color="subdued">
-        Whether AI assistants name your store when shoppers ask about products
-        like yours, which brands they name instead, and how they describe you.
-      </s-paragraph>
+      <PageHeader
+        title="AI visibility"
+        lead={
+          "Whether AI assistants name your store when shoppers ask about products like yours, and who they name instead."
+        }
+      />
       {engines.length === 0 ? (
         <s-banner tone="info" heading="Tracking starts soon">
           You can add prompts now. Gemi will start asking AI assistants about
@@ -244,7 +247,10 @@ export default function Visibility() {
       ) : null}
 
       {summaries.length > 0 ? (
-        <s-section heading="How often AI mentions your store (last 30 days)">
+        <s-section>
+          <SectionTitle>
+            How often AI mentions your store (last 30 days)
+          </SectionTitle>
           <s-query-container>
             <s-grid
               gridTemplateColumns="@container (inline-size > 600px) 1fr 1fr 1fr 1fr, 1fr 1fr"
@@ -288,7 +294,8 @@ export default function Visibility() {
       ) : null}
 
       {perception || mentions.length > 0 ? (
-        <s-section heading="How AI describes your store">
+        <s-section>
+          <SectionTitle>How AI describes your store</SectionTitle>
           <s-stack direction="block" gap="base">
             {perception ? (
               <>
@@ -372,7 +379,8 @@ export default function Visibility() {
       ) : null}
 
       {markets.length > 1 ? (
-        <s-section heading="By market (last 30 days)">
+        <s-section>
+          <SectionTitle>By market (last 30 days)</SectionTitle>
           <s-table>
             <s-table-header-row>
               <s-table-header>Market</s-table-header>
@@ -396,7 +404,8 @@ export default function Visibility() {
         </s-section>
       ) : null}
 
-      <s-section heading="Tracked prompts">
+      <s-section>
+        <SectionTitle>Tracked prompts</SectionTitle>
         <s-stack direction="block" gap="base">
           <s-stack
             direction="inline"
@@ -571,7 +580,8 @@ export default function Visibility() {
       </s-section>
 
       {competitors.length > 0 ? (
-        <s-section heading="Brands AI recommends for your prompts">
+        <s-section>
+          <SectionTitle>Brands AI recommends for your prompts</SectionTitle>
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               Other brands that AI assistants named in answers to your prompts.

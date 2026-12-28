@@ -13,6 +13,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
 import { getActivePlan } from "../lib/billing.server";
@@ -316,6 +317,10 @@ export default function Index() {
 
   return (
     <s-page heading="Gemi">
+      <PageHeader
+        title="Home"
+        lead={"How ready your store is for AI search, and what to fix first."}
+      />
       <s-button slot="primary-action" href="/app/fixes">
         See all fixes
       </s-button>
@@ -429,7 +434,8 @@ export default function Index() {
         </s-grid>
       </s-query-container>
 
-      <s-section heading="Top fixes">
+      <s-section>
+        <SectionTitle>Top fixes</SectionTitle>
         {topFixes.length === 0 ? (
           <s-stack direction="inline" gap="small-200" alignItems="center">
             {readiness.score === null ? null : (
@@ -486,7 +492,8 @@ export default function Index() {
         )}
       </s-section>
 
-      <s-section heading="Shoppers from AI assistants (last 30 days)">
+      <s-section>
+        <SectionTitle>Shoppers from AI assistants (last 30 days)</SectionTitle>
         {traffic.length === 0 ? (
           <s-stack direction="block" gap="small-200" alignItems="center">
             <s-icon type="chart-vertical" />

@@ -2,6 +2,7 @@ import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { getReadiness } from "../lib/readiness/score.server";
 import { activateSchemaEmbedUrl } from "../lib/admin-links";
@@ -38,6 +39,12 @@ export default function Fixes() {
 
   return (
     <s-page heading="Fixes">
+      <PageHeader
+        title="Fixes"
+        lead={
+          "Changes that help AI assistants understand your products, most important first."
+        }
+      />
       <s-section>
         <s-stack direction="inline" gap="small-200" alignItems="center">
           {openFixes === 0 && productCount ? (
@@ -54,7 +61,8 @@ export default function Fixes() {
       </s-section>
 
       {storeIssues.length > 0 ? (
-        <s-section heading="Store setup">
+        <s-section>
+          <SectionTitle>Store setup</SectionTitle>
           <s-stack direction="block" gap="base">
             {storeIssues.map((issue, index) => (
               <s-stack key={issue.key} direction="block" gap="base">
@@ -104,7 +112,8 @@ export default function Fixes() {
         </s-section>
       ) : null}
 
-      <s-section heading="Product data">
+      <s-section>
+        <SectionTitle>Product data</SectionTitle>
         {productIssues.length === 0 ? (
           <s-text color="subdued">
             {productCount

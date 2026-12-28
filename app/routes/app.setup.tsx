@@ -15,6 +15,7 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
 import db from "../db.server";
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { textProvider } from "../lib/ai/text.server";
 import { COUNTRIES, LANGUAGES } from "../lib/markets";
@@ -264,23 +265,6 @@ function Steps({ current }: { current: number }) {
   );
 }
 
-/** Section title, larger than Polaris's default card heading for readability. */
-function SectionTitle({ children }: { children: string }) {
-  return (
-    <h2
-      style={{
-        margin: "0 0 4px",
-        fontSize: 20,
-        lineHeight: 1.3,
-        fontWeight: 650,
-        letterSpacing: "-0.01em",
-      }}
-    >
-      {children}
-    </h2>
-  );
-}
-
 function ScanRow({
   label,
   detail,
@@ -337,35 +321,20 @@ export default function Setup() {
 
   return (
     <s-page heading={heading.title}>
-      <s-button
-        slot="secondary-actions"
-        disabled={busy}
-        onClick={() => submit({ intent: "later" }, { method: "post" })}
-      >
-        Finish later
-      </s-button>
-
-      <div style={{ padding: "8px 0 4px" }}>
-        <div style={{ fontSize: 13, fontWeight: 600, color: "#616161" }}>
-          Step {step} of 4
-        </div>
-        <h1
-          style={{
-            margin: "6px 0 6px",
-            fontSize: 30,
-            lineHeight: 1.2,
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {heading.title}
-        </h1>
-        <p
-          style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: "#616161" }}
-        >
-          {heading.lead}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={`Step ${step} of 4`}
+        title={heading.title}
+        lead={heading.lead}
+        aside={
+          <s-button
+            variant="tertiary"
+            disabled={busy}
+            onClick={() => submit({ intent: "later" }, { method: "post" })}
+          >
+            Finish later
+          </s-button>
+        }
+      />
 
       <Steps current={step} />
 

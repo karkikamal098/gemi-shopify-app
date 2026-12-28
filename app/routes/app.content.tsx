@@ -14,6 +14,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { cheapestPlanWith } from "../lib/plans";
 import { aiDraftsAvailable } from "../lib/ai/text.server";
@@ -256,6 +257,12 @@ export default function Content() {
   if (!data.allowed) {
     return (
       <s-page heading="Content studio">
+        <PageHeader
+          title="Content studio"
+          lead={
+            "FAQ pages and buying guides drafted from your own products, ready to review and publish."
+          }
+        />
         <s-section>
           <s-stack direction="block" gap="base">
             <s-paragraph>
@@ -278,13 +285,20 @@ export default function Content() {
   const { aiAvailable, allowance, topics, drafts } = data;
   return (
     <s-page heading="Content studio">
+      <PageHeader
+        title="Content studio"
+        lead={
+          "FAQ pages and buying guides drafted from your own products, ready to review and publish."
+        }
+      />
       {result ? (
         <s-banner tone={result.ok ? "success" : "critical"} dismissible>
           {result.message}
         </s-banner>
       ) : null}
 
-      <s-section heading="New draft">
+      <s-section>
+        <SectionTitle>New draft</SectionTitle>
         {!aiAvailable ? (
           <s-text color="subdued">
             Content studio isn&apos;t available yet.
@@ -338,7 +352,8 @@ export default function Content() {
         )}
       </s-section>
 
-      <s-section heading="Drafts and published">
+      <s-section>
+        <SectionTitle>Drafts and published</SectionTitle>
         {drafts.length === 0 ? (
           <s-text color="subdued">
             Nothing yet. Start with a store FAQ: it answers the questions AI

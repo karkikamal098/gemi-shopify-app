@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { cheapestPlanWith } from "../lib/plans";
 import { ENGINES } from "../lib/visibility/engines";
@@ -80,6 +81,12 @@ export default function Accuracy() {
   if (!data.allowed) {
     return (
       <s-page heading="Accuracy Guard">
+        <PageHeader
+          title="Accuracy Guard"
+          lead={
+            "Wrong prices, stock or policies that AI assistants tell shoppers about your store."
+          }
+        />
         <s-section>
           <s-stack direction="block" gap="base">
             <s-paragraph>
@@ -104,6 +111,12 @@ export default function Accuracy() {
 
   return (
     <s-page heading="Accuracy Guard">
+      <PageHeader
+        title="Accuracy Guard"
+        lead={
+          "Wrong prices, stock or policies that AI assistants tell shoppers about your store."
+        }
+      />
       <s-section>
         <s-stack direction="block" gap="base">
           <s-text color="subdued">
@@ -222,7 +235,8 @@ export default function Accuracy() {
       </s-section>
 
       {policy ? (
-        <s-section heading="What Gemi read in your policies">
+        <s-section>
+          <SectionTitle>What Gemi read in your policies</SectionTitle>
           <s-unordered-list>
             <s-list-item>
               Returns:{" "}

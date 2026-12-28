@@ -15,6 +15,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate } from "../shopify.server";
 import { checkByKey } from "../lib/readiness/checks";
 import { productsFailing } from "../lib/readiness/score.server";
@@ -322,6 +323,7 @@ export default function FixDetail() {
 
   return (
     <s-page heading={check.title}>
+      <PageHeader title={check.title} />
       <s-link slot="breadcrumb-actions" href="/app/fixes">
         Fixes
       </s-link>
@@ -343,7 +345,8 @@ export default function FixDetail() {
       </s-section>
 
       {field ? (
-        <s-section heading="AI drafts">
+        <s-section>
+          <SectionTitle>AI drafts</SectionTitle>
           <s-stack direction="block" gap="base">
             {!aiAvailable ? (
               <s-text color="subdued">
@@ -393,7 +396,8 @@ export default function FixDetail() {
       ) : null}
 
       {applied.length > 0 ? (
-        <s-section heading="Applied with Gemi (last 30 days)">
+        <s-section>
+          <SectionTitle>Applied with Gemi (last 30 days)</SectionTitle>
           <s-stack direction="block" gap="base">
             <s-text color="subdued">
               Every change can be undone: Gemi saved what each field said
@@ -477,7 +481,8 @@ export default function FixDetail() {
         </s-section>
       ) : null}
 
-      <s-section heading="Products with this issue">
+      <s-section>
+        <SectionTitle>Products with this issue</SectionTitle>
         <s-stack direction="block" gap="base">
           {products.length === 0 ? (
             <s-stack direction="inline" gap="small-200" alignItems="center">

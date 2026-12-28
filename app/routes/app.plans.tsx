@@ -11,6 +11,7 @@ import {
 } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 
+import { PageHeader, SectionTitle } from "../components/page";
 import { authenticate, isBillingTest } from "../shopify.server";
 import { getActivePlan, chargesAreTest } from "../lib/billing.server";
 import { describeBillingError } from "../lib/billing-error";
@@ -174,24 +175,7 @@ export default function Plans() {
 
   return (
     <s-page heading="Plans">
-      <div style={{ padding: "8px 0 4px" }}>
-        <h1
-          style={{
-            margin: "0 0 6px",
-            fontSize: 30,
-            lineHeight: 1.2,
-            fontWeight: 700,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          Choose your plan
-        </h1>
-        <p
-          style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: "#616161" }}
-        >
-          {intro}
-        </p>
-      </div>
+      <PageHeader title="Choose your plan" lead={intro} />
       {problem ? (
         <s-banner tone="critical" heading={problem.message}>
           <s-stack direction="block" gap="small-200">
@@ -323,7 +307,8 @@ export default function Plans() {
         </s-grid>
       </s-query-container>
 
-      <s-section heading="Compare plans">
+      <s-section>
+        <SectionTitle>Compare plans</SectionTitle>
         <s-table>
           <s-table-header-row>
             <s-table-header>Feature</s-table-header>
@@ -370,7 +355,8 @@ export default function Plans() {
         </s-text>
       </s-section>
 
-      <s-section heading="Questions">
+      <s-section>
+        <SectionTitle>Questions</SectionTitle>
         <s-stack direction="block" gap="base">
           {FAQ.map((item) => (
             <s-stack key={item.q} direction="block" gap="small-300">
