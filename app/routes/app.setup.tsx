@@ -240,12 +240,20 @@ function Steps({ current }: { current: number }) {
                     type={STATE[state].icon}
                     tone={STATE[state].iconTone}
                   />
-                  <s-stack direction="block" gap="none">
-                    <s-text type={n === current ? "strong" : undefined}>
+                  <div style={{ lineHeight: 1.4 }}>
+                    <div
+                      style={{
+                        fontSize: 15,
+                        fontWeight: 600,
+                        color: n <= current ? "#303030" : "#616161",
+                      }}
+                    >
                       {s.title}
-                    </s-text>
-                    <s-text color="subdued">{s.detail}</s-text>
-                  </s-stack>
+                    </div>
+                    <div style={{ fontSize: 13, color: "#616161" }}>
+                      {s.detail}
+                    </div>
+                  </div>
                 </s-stack>
               );
             })}
@@ -253,6 +261,23 @@ function Steps({ current }: { current: number }) {
         </s-query-container>
       </s-stack>
     </s-section>
+  );
+}
+
+/** Section title, larger than Polaris's default card heading for readability. */
+function SectionTitle({ children }: { children: string }) {
+  return (
+    <h2
+      style={{
+        margin: "0 0 4px",
+        fontSize: 20,
+        lineHeight: 1.3,
+        fontWeight: 650,
+        letterSpacing: "-0.01em",
+      }}
+    >
+      {children}
+    </h2>
   );
 }
 
@@ -278,10 +303,10 @@ function ScanRow({
         ) : (
           <s-icon type={STATE[state].icon} tone={STATE[state].iconTone} />
         )}
-        <s-stack direction="block" gap="none">
-          <s-text type="strong">{label}</s-text>
-          <s-text color="subdued">{detail}</s-text>
-        </s-stack>
+        <div style={{ lineHeight: 1.4 }}>
+          <div style={{ fontSize: 15, fontWeight: 600 }}>{label}</div>
+          <div style={{ fontSize: 14, color: "#616161" }}>{detail}</div>
+        </div>
       </s-stack>
       <s-badge tone={STATE[state].tone}>{STATE[state].label}</s-badge>
     </s-stack>
@@ -311,7 +336,7 @@ export default function Setup() {
   const heading = HEADINGS[step - 1];
 
   return (
-    <s-page heading={heading.title}>
+    <s-page heading={heading.title} inlineSize="large">
       <s-button
         slot="secondary-actions"
         disabled={busy}
@@ -320,12 +345,27 @@ export default function Setup() {
         Finish later
       </s-button>
 
-      <s-section>
-        <s-stack direction="block" gap="small-200">
-          <s-text color="subdued">Step {step} of 4</s-text>
-          <s-paragraph>{heading.lead}</s-paragraph>
-        </s-stack>
-      </s-section>
+      <div style={{ padding: "8px 0 4px" }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: "#616161" }}>
+          Step {step} of 4
+        </div>
+        <h1
+          style={{
+            margin: "6px 0 6px",
+            fontSize: 30,
+            lineHeight: 1.2,
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+          }}
+        >
+          {heading.title}
+        </h1>
+        <p
+          style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: "#616161" }}
+        >
+          {heading.lead}
+        </p>
+      </div>
 
       <Steps current={step} />
 
@@ -334,7 +374,8 @@ export default function Setup() {
       ) : null}
 
       {step === 1 ? (
-        <s-section heading="Where do your shoppers buy?">
+        <s-section>
+          <SectionTitle>Where do your shoppers buy?</SectionTitle>
           <Form method="post">
             <input type="hidden" name="intent" value="markets" />
             <s-stack direction="block" gap="base">
@@ -384,7 +425,8 @@ export default function Setup() {
       ) : null}
 
       {step === 2 ? (
-        <s-section heading="Reading your store">
+        <s-section>
+          <SectionTitle>Reading your store</SectionTitle>
           <s-stack direction="block" gap="base">
             <s-paragraph color="subdued">
               Products, collections, pages and your homepage. Large catalogs
@@ -453,7 +495,8 @@ export default function Setup() {
       ) : null}
 
       {step === 3 ? (
-        <s-section heading="Check what Gemi learned">
+        <s-section>
+          <SectionTitle>Check what Gemi learned</SectionTitle>
           <Form method="post">
             <input type="hidden" name="intent" value="profile" />
             <s-stack direction="block" gap="base">
@@ -485,7 +528,8 @@ export default function Setup() {
       ) : null}
 
       {step === 4 ? (
-        <s-section heading="Pick the questions to track">
+        <s-section>
+          <SectionTitle>Pick the questions to track</SectionTitle>
           <Form method="post">
             <input type="hidden" name="intent" value="track" />
             <s-stack direction="block" gap="base">
