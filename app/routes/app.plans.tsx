@@ -82,7 +82,7 @@ const all = () => true;
 
 // Every value comes from plans.ts, so this table can't drift from billing.
 const COMPARE_ROWS: CompareRow[] = [
-  { label: "Products covered", value: () => "All" },
+  { label: "Products analyzed", value: () => "All" },
   { label: "Tracked prompts", value: (p) => n(PLAN_LIMITS[p].prompts) },
   { label: "AI assistants", value: (p) => n(PLAN_LIMITS[p].engines) },
   {
