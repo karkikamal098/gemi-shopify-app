@@ -173,8 +173,25 @@ export default function Plans() {
       : "Billed every 30 days · Cancel anytime";
 
   return (
-    <s-page heading="Plans">
-      <s-paragraph>{intro}</s-paragraph>
+    <s-page heading="Plans" inlineSize="large">
+      <div style={{ padding: "8px 0 4px" }}>
+        <h1
+          style={{
+            margin: "0 0 6px",
+            fontSize: 30,
+            lineHeight: 1.2,
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+          }}
+        >
+          Choose your plan
+        </h1>
+        <p
+          style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: "#616161" }}
+        >
+          {intro}
+        </p>
+      </div>
       {problem ? (
         <s-banner tone="critical" heading={problem.message}>
           <s-stack direction="block" gap="small-200">
@@ -211,7 +228,9 @@ export default function Plans() {
                     alignItems="center"
                     justifyContent="space-between"
                   >
-                    <s-heading>{plan.name}</s-heading>
+                    <span style={{ fontSize: 18, fontWeight: 650 }}>
+                      {plan.name}
+                    </span>
                     {isCurrent ? (
                       <s-badge tone="success">Current plan</s-badge>
                     ) : plan.popular ? (
@@ -219,28 +238,35 @@ export default function Plans() {
                     ) : null}
                   </s-stack>
 
-                  <s-stack direction="inline" gap="small-300" alignItems="end">
-                    <s-text type="strong">
-                      <span
-                        style={{
-                          fontSize: "1.75rem",
-                          fontWeight: 650,
-                          lineHeight: 1.15,
-                        }}
-                      >
-                        ${plan.priceUsd}
-                      </span>
-                    </s-text>
-                    <s-text color="subdued">USD / month</s-text>
-                  </s-stack>
+                  <div>
+                    <span
+                      style={{
+                        fontSize: 36,
+                        fontWeight: 700,
+                        lineHeight: 1.1,
+                        letterSpacing: "-0.02em",
+                      }}
+                    >
+                      ${plan.priceUsd}
+                    </span>
+                    <span style={{ fontSize: 14, color: "#616161" }}>
+                      {" "}
+                      USD / month
+                    </span>
+                  </div>
 
-                  <s-text color="subdued">{plan.summary}</s-text>
+                  <div
+                    style={{ fontSize: 14, color: "#616161", minHeight: 42 }}
+                  >
+                    {plan.summary}
+                  </div>
 
                   <Form method="post">
                     <input type="hidden" name="plan" value={plan.name} />
                     <s-stack direction="block" gap="small-200">
                       <s-button
                         type="submit"
+                        inlineSize="fill"
                         variant={isCurrent ? "secondary" : "primary"}
                         disabled={isCurrent}
                         loading={submittingPlan === plan.name}
@@ -257,28 +283,39 @@ export default function Plans() {
 
                   <s-divider />
 
-                  <s-stack direction="block" gap="small-200">
+                  <ul
+                    style={{
+                      listStyle: "none",
+                      margin: 0,
+                      padding: 0,
+                      display: "grid",
+                      gap: 10,
+                    }}
+                  >
                     {plan.features.map((feature) => (
-                      <s-stack
+                      <li
                         key={feature.text}
-                        direction="inline"
-                        gap="small-200"
-                        alignItems="start"
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "20px 1fr",
+                          gap: 8,
+                          alignItems: "start",
+                          fontSize: 14,
+                          lineHeight: 1.45,
+                          color: feature.comingSoon ? "#616161" : "#303030",
+                        }}
                       >
                         <s-icon
                           type={feature.comingSoon ? "clock" : "check"}
                           tone={feature.comingSoon ? undefined : "success"}
-                          size="small"
                         />
-                        <s-text
-                          color={feature.comingSoon ? "subdued" : undefined}
-                        >
+                        <span>
                           {feature.text}
                           {feature.comingSoon ? " (coming soon)" : ""}
-                        </s-text>
-                      </s-stack>
+                        </span>
+                      </li>
                     ))}
-                  </s-stack>
+                  </ul>
                 </s-stack>
               </s-box>
             );
