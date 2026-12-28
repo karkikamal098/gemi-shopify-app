@@ -302,6 +302,18 @@ export default function Index() {
   const stepsDone = steps.filter((step) => step.status === "done").length;
   const setupComplete = stepsDone === steps.length;
 
+  // On the way to setup: show nothing for that moment, so Home's own layout
+  // doesn't flash before the setup page.
+  if (data.startSetup) {
+    return (
+      <s-page heading="Gemi">
+        <s-stack direction="inline" justifyContent="center" padding="large">
+          <s-spinner accessibilityLabel="Opening setup" />
+        </s-stack>
+      </s-page>
+    );
+  }
+
   return (
     <s-page heading="Gemi">
       <s-button slot="primary-action" href="/app/fixes">

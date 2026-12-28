@@ -336,7 +336,7 @@ export default function Setup() {
   const heading = HEADINGS[step - 1];
 
   return (
-    <s-page heading={heading.title} inlineSize="large">
+    <s-page heading={heading.title}>
       <s-button
         slot="secondary-actions"
         disabled={busy}
