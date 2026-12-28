@@ -173,7 +173,7 @@ export default function Plans() {
       : "Billed every 30 days · Cancel anytime";
 
   return (
-    <s-page heading="Plans" inlineSize="large">
+    <s-page heading="Plans">
       <div style={{ padding: "8px 0 4px" }}>
         <h1
           style={{
