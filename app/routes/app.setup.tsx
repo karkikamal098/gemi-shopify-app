@@ -37,6 +37,26 @@ import {
 // First-run setup in 4 steps: main market, store scan, store profile, and the
 // questions to track. "Finish later" leaves it; Home offers to come back.
 
+// Page heading and one-line lead for each step.
+const HEADINGS = [
+  {
+    title: "Language and markets",
+    lead: "Tell Gemi who your shoppers are, so it asks AI assistants what they would ask.",
+  },
+  {
+    title: "Store scan",
+    lead: "Gemi reads your store to understand what you sell and how you describe it.",
+  },
+  {
+    title: "Your store profile",
+    lead: "Five short answers about your business. Fix anything that's wrong.",
+  },
+  {
+    title: "Questions to track",
+    lead: "Gemi checks whether AI assistants name your store when shoppers ask these.",
+  },
+];
+
 const STEPS = [
   { title: "Markets", detail: "Language and country" },
   { title: "Store scan", detail: "Gemi reads your store" },
@@ -159,6 +179,50 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 // ---------------------------------------------------------------------------
 
+// Type scale (Polaris uses Inter): 13 / 14 / 16 / 20 / 28 px, two weights
+// for text (450 body, 650 headings), 1.5 line height for reading, 1.2 for
+// headings, and lines kept under ~70 characters.
+const ink = "#1a1a1a";
+const muted = "#616161";
+const line = "#e3e3e3";
+const accent = "#e8590c"; // Gemi orange: the current step only
+
+const T = {
+  pageTitle: {
+    fontSize: "1.75rem",
+    lineHeight: 1.2,
+    fontWeight: 650,
+    letterSpacing: "-0.015em",
+    color: ink,
+    margin: 0,
+  },
+  sectionTitle: {
+    fontSize: "1.25rem",
+    lineHeight: 1.3,
+    fontWeight: 650,
+    letterSpacing: "-0.005em",
+    color: ink,
+    margin: 0,
+  },
+  lead: {
+    fontSize: "1rem",
+    lineHeight: 1.5,
+    color: muted,
+    maxWidth: "62ch",
+    margin: 0,
+  },
+  body: { fontSize: "0.875rem", lineHeight: 1.5, color: ink },
+  label: { fontSize: "0.875rem", lineHeight: 1.4, fontWeight: 650, color: ink },
+  caption: { fontSize: "0.8125rem", lineHeight: 1.4, color: muted },
+  figure: {
+    fontSize: "1.75rem",
+    lineHeight: 1,
+    fontWeight: 650,
+    fontVariantNumeric: "tabular-nums" as const,
+    color: ink,
+  },
+};
+
 function Stepper({ current }: { current: number }) {
   return (
     <s-box padding="base" background="base" border="base" borderRadius="large">
@@ -172,50 +236,47 @@ function Stepper({ current }: { current: number }) {
             const done = n < current;
             const active = n === current;
             return (
-              <s-stack key={s.title} direction="block" gap="small-200">
+              <div key={s.title} aria-current={active ? "step" : undefined}>
                 <div
                   style={{
                     height: 4,
-                    borderRadius: 2,
-                    background: done
-                      ? "var(--s-color-bg-fill-success, #29845a)"
-                      : active
-                        ? "var(--s-color-bg-fill-inverse, #303030)"
-                        : "var(--s-color-border, #e3e3e3)",
+                    borderRadius: 999,
+                    marginBottom: 12,
+                    background: done ? "#29845a" : active ? accent : line,
                   }}
                 />
-                <s-stack direction="inline" gap="small-200" alignItems="center">
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                   <div
                     aria-hidden="true"
                     style={{
-                      width: 32,
-                      height: 32,
+                      width: 28,
+                      height: 28,
                       borderRadius: "50%",
                       display: "grid",
                       placeItems: "center",
-                      fontWeight: 600,
                       flexShrink: 0,
-                      background: done
-                        ? "#cdfee1"
-                        : active
-                          ? "#303030"
-                          : "transparent",
-                      color: done ? "#0c5132" : active ? "#fff" : "#616161",
-                      border: active || done ? "none" : "1px solid #e3e3e3",
+                      fontSize: "0.8125rem",
+                      fontWeight: 650,
+                      background: done ? "#cdfee1" : active ? accent : "#fff",
+                      color: done ? "#0c5132" : active ? "#fff" : muted,
+                      border: done || active ? "none" : `1px solid ${line}`,
                     }}
                   >
                     {done ? "✓" : n}
                   </div>
-                  <div style={{ lineHeight: 1.35 }}>
-                    <div style={{ fontSize: "0.9375rem", fontWeight: 650 }}>
+                  <div>
+                    <div
+                      style={{
+                        ...T.label,
+                        color: done || active ? ink : muted,
+                      }}
+                    >
                       {s.title}
                     </div>
-                    <div style={{ fontSize: "0.8125rem", color: "#616161" }}>
-                      {s.detail}
-                    </div>
+                    <div style={T.caption}>{s.detail}</div>
                   </div>
-                </s-stack>
-              </s-stack>
+                </div>
+              </div>
             );
           })}
         </s-grid>
@@ -225,47 +286,25 @@ function Stepper({ current }: { current: number }) {
 }
 
 function Card({
-  eyebrow,
   title,
   intro,
   children,
 }: {
-  eyebrow: string;
   title: string;
   intro: string;
   children: ReactNode;
 }) {
   return (
     <s-section>
-      <s-stack direction="block" gap="base">
-        <div>
-          <div
-            style={{
-              fontSize: "0.75rem",
-              fontWeight: 650,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
-              color: "#616161",
-            }}
-          >
-            {eyebrow}
-          </div>
-          <h2
-            style={{
-              margin: "6px 0 6px",
-              fontSize: "1.75rem",
-              lineHeight: 1.2,
-              fontWeight: 700,
-              letterSpacing: "-0.01em",
-            }}
-          >
-            {title}
-          </h2>
-          <div style={{ fontSize: "0.9375rem", color: "#4a4a4a" }}>{intro}</div>
+      <div style={{ display: "grid", gap: 20 }}>
+        <div style={{ display: "grid", gap: 6 }}>
+          <h2 style={T.sectionTitle}>{title}</h2>
+          <p style={{ ...T.body, color: muted, maxWidth: "70ch", margin: 0 }}>
+            {intro}
+          </p>
         </div>
-        <s-divider />
         {children}
-      </s-stack>
+      </div>
     </s-section>
   );
 }
@@ -298,46 +337,50 @@ function ScanRow({
           ? "…"
           : "";
   return (
-    <s-box padding="base" border="base" borderRadius="large">
-      <s-stack
-        direction="inline"
-        gap="base"
-        alignItems="center"
-        justifyContent="space-between"
-      >
-        <s-stack direction="inline" gap="base" alignItems="center">
-          <div
-            aria-hidden="true"
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: "50%",
-              display: "grid",
-              placeItems: "center",
-              flexShrink: 0,
-              background:
-                state === "done"
-                  ? "#cdfee1"
-                  : state === "unavailable"
-                    ? "#fff1d6"
-                    : "#f1f1f1",
-              color: state === "unavailable" ? "#8a6116" : "#0c5132",
-            }}
-          >
-            {icon}
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 16,
+        padding: "14px 16px",
+        border: `1px solid ${line}`,
+        borderRadius: 12,
+        background: state === "running" ? "#f7f7f7" : "#fff",
+      }}
+    >
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div
+          aria-hidden="true"
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: "50%",
+            display: "grid",
+            placeItems: "center",
+            flexShrink: 0,
+            fontSize: "0.8125rem",
+            fontWeight: 650,
+            background:
+              state === "done"
+                ? "#cdfee1"
+                : state === "unavailable"
+                  ? "#fff1d6"
+                  : "#f1f1f1",
+            color: state === "unavailable" ? "#8a6116" : "#0c5132",
+          }}
+        >
+          {icon}
+        </div>
+        <div>
+          <div style={{ ...T.label, color: state === "pending" ? muted : ink }}>
+            {label}
           </div>
-          <div style={{ lineHeight: 1.4 }}>
-            <div style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
-              {label}
-            </div>
-            <div style={{ fontSize: "0.875rem", color: "#616161" }}>
-              {detail}
-            </div>
-          </div>
-        </s-stack>
-        <s-badge tone={BADGE[state].tone}>{BADGE[state].label}</s-badge>
-      </s-stack>
-    </s-box>
+          <div style={T.caption}>{detail}</div>
+        </div>
+      </div>
+      <s-badge tone={BADGE[state].tone}>{BADGE[state].label}</s-badge>
+    </div>
   );
 }
 
@@ -364,43 +407,42 @@ export default function Setup() {
   return (
     <s-page heading={STEPS[step - 1].title}>
       <s-stack direction="block" gap="base">
-        <s-stack
-          direction="inline"
-          justifyContent="space-between"
-          alignItems="center"
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "flex-end",
+            gap: 16,
+            margin: "4px 0 4px",
+          }}
         >
-          <div>
-            <div
-              style={{
-                fontSize: "0.875rem",
-                fontWeight: 600,
-                color: "#616161",
-              }}
-            >
+          <div style={{ display: "grid", gap: 6 }}>
+            <div style={{ ...T.caption, fontWeight: 650 }}>
               Step {step} of 4
             </div>
-            <div
-              style={{
-                fontSize: "2.25rem",
-                lineHeight: 1.15,
-                fontWeight: 700,
-                letterSpacing: "-0.02em",
-                marginTop: 4,
-              }}
-            >
-              {STEPS[step - 1].title}
-            </div>
-            <div style={{ fontSize: "1rem", color: "#616161", marginTop: 4 }}>
-              {STEPS[step - 1].detail}
-            </div>
+            <h1 style={T.pageTitle}>{HEADINGS[step - 1].title}</h1>
+            <p style={T.lead}>{HEADINGS[step - 1].lead}</p>
           </div>
           <Form method="post">
             <input type="hidden" name="intent" value="later" />
-            <s-button type="submit" variant="tertiary" disabled={busy}>
+            <button
+              type="submit"
+              disabled={busy}
+              style={{
+                ...T.body,
+                fontWeight: 550,
+                color: "#005bd3",
+                background: "none",
+                border: "none",
+                padding: "4px 0",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
               Finish later
-            </s-button>
+            </button>
           </Form>
-        </s-stack>
+        </div>
 
         <Stepper current={step} />
 
@@ -410,9 +452,8 @@ export default function Setup() {
 
         {step === 1 ? (
           <Card
-            eyebrow="Get started"
-            title="Language and market"
-            intro="Choose the language your shoppers use and the country you sell to most. Gemi asks AI assistants questions as a shopper there would."
+            title="Where do your shoppers buy?"
+            intro="Gemi asks AI assistants questions the way a shopper in this country would, in this language."
           >
             <Form method="post">
               <input type="hidden" name="intent" value="markets" />
@@ -465,9 +506,8 @@ export default function Setup() {
 
         {step === 2 ? (
           <Card
-            eyebrow="Get started"
-            title="Store scan"
-            intro="Gemi reads your products, collections, pages and homepage to understand your business."
+            title="Reading your store"
+            intro="Products, collections, pages and your homepage. Large catalogs take a few minutes; you can leave this page open."
           >
             <s-stack direction="block" gap="base">
               <s-stack
@@ -476,19 +516,17 @@ export default function Setup() {
                 alignItems="center"
               >
                 <div>
-                  <div style={{ fontSize: "1.25rem", fontWeight: 700 }}>
+                  <div style={T.label}>
                     {data.profileStatus === "READY"
                       ? `${data.storeName} is ready`
                       : `Analyzing ${data.storeName}`}
                   </div>
-                  <div style={{ fontSize: "0.9375rem", color: "#616161" }}>
+                  <div style={T.caption}>
                     Turning your products and content into a profile of your
                     business.
                   </div>
                 </div>
-                <span style={{ fontSize: "2.25rem", fontWeight: 700 }}>
-                  {percent}%
-                </span>
+                <span style={T.figure}>{percent}%</span>
               </s-stack>
               <s-progress
                 value={percent}
@@ -532,8 +570,7 @@ export default function Setup() {
 
         {step === 3 ? (
           <Card
-            eyebrow="Your business"
-            title="Your profile"
+            title="Check what Gemi learned"
             intro={
               data.sections
                 ? "Gemi drafted this from your store. Fix anything that's wrong: Content studio uses it, and it shapes the questions in the next step."
@@ -571,8 +608,7 @@ export default function Setup() {
 
         {step === 4 ? (
           <Card
-            eyebrow="AI visibility"
-            title="Questions to track"
+            title="Pick the questions to track"
             intro={`Questions shoppers might ask an AI assistant. Gemi checks whether your store comes up in the answers. You can track ${data.slots} more on your plan.`}
           >
             <Form method="post">
