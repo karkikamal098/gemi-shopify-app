@@ -302,7 +302,7 @@ function Card({
 }) {
   return (
     <s-section>
-      <div style={{ display: "grid", gap: 20 }}>
+      <div style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "grid", gap: 6 }}>
           <h2 style={T.sectionTitle}>{title}</h2>
           <p style={{ ...T.body, color: muted, maxWidth: "70ch", margin: 0 }}>
@@ -329,10 +329,12 @@ function ScanRow({
   label,
   detail,
   state,
+  first,
 }: {
   label: string;
   detail: string;
   state: StepState;
+  first: boolean;
 }) {
   const icon =
     state === "done"
@@ -344,28 +346,28 @@ function ScanRow({
           : "";
   return (
     <div
+      role="listitem"
       style={{
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        gap: 16,
-        padding: "14px 16px",
-        border: `1px solid ${line}`,
-        borderRadius: 12,
+        gap: 12,
+        padding: "10px 12px",
+        borderTop: first ? "none" : `1px solid ${line}`,
         background: state === "running" ? "#f7f7f7" : "#fff",
       }}
     >
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <div
           aria-hidden="true"
           style={{
-            width: 28,
-            height: 28,
+            width: 22,
+            height: 22,
             borderRadius: "50%",
             display: "grid",
             placeItems: "center",
             flexShrink: 0,
-            fontSize: "0.8125rem",
+            fontSize: "0.75rem",
             fontWeight: 650,
             background:
               state === "done"
@@ -417,7 +419,7 @@ export default function Setup() {
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-end",
+            alignItems: "flex-start",
             gap: 16,
             margin: "4px 0 4px",
           }}
@@ -436,6 +438,7 @@ export default function Setup() {
               disabled={busy}
               style={{
                 ...T.body,
+                fontFamily: "inherit",
                 fontWeight: 550,
                 color: "#005bd3",
                 background: "none",
@@ -539,14 +542,24 @@ export default function Setup() {
                 max={100}
                 accessibilityLabel="Store scan progress"
               />
-              {SCAN_STEPS.map((s) => (
-                <ScanRow
-                  key={s.key}
-                  label={s.label}
-                  detail={s.detail}
-                  state={data.scan[s.key] ?? "pending"}
-                />
-              ))}
+              <div
+                role="list"
+                style={{
+                  border: `1px solid ${line}`,
+                  borderRadius: 12,
+                  overflow: "hidden",
+                }}
+              >
+                {SCAN_STEPS.map((s, i) => (
+                  <ScanRow
+                    key={s.key}
+                    label={s.label}
+                    detail={s.detail}
+                    state={data.scan[s.key] ?? "pending"}
+                    first={i === 0}
+                  />
+                ))}
+              </div>
               {data.profileStatus === "FAILED" ? (
                 <s-banner tone="warning">
                   Gemi couldn&apos;t finish the profile draft. Try again, or
