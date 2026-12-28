@@ -187,8 +187,10 @@ const muted = "#616161";
 const line = "#e3e3e3";
 const accent = "#e8590c"; // Gemi orange: the current step only
 
-// Geist for headings and figures (loaded in root.tsx); body stays Inter.
-const display = "'Geist', 'Inter', system-ui, sans-serif";
+// Shopify admin's own typeface (Inter, loaded in root.tsx), as Polaris and
+// Built for Shopify expect.
+const display =
+  "Inter, -apple-system, BlinkMacSystemFont, 'San Francisco', 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif";
 
 const T = {
   pageTitle: {
@@ -196,7 +198,7 @@ const T = {
     fontSize: "1.75rem",
     lineHeight: 1.2,
     fontWeight: 650,
-    letterSpacing: "-0.025em",
+    letterSpacing: "-0.02em",
     color: ink,
     margin: 0,
   },
