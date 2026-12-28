@@ -7,6 +7,7 @@ import type {
 import {
   Form,
   useLoaderData,
+  useNavigate,
   useNavigation,
   useRevalidator,
 } from "react-router";
@@ -63,15 +64,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     trafficSummary(shop, 30),
   ]);
 
-  // First visit after choosing a plan: the setup flow comes first.
-  if (shopRow && !shopRow.setupDoneAt && !shopRow.setupSkippedAt) {
-    throw admin.redirect("/app/setup");
-  }
-
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
     aiAvailable: aiDraftsAvailable(),
     setupOpen: Boolean(shopRow && !shopRow.setupDoneAt),
+    // First visit after choosing a plan: the setup flow comes first. This is
+    // a client-side navigation: a server redirect on the app's first load
+    // inside Shopify admin doesn't keep the embedded app on its own page.
+    startSetup: Boolean(
+      shopRow && !shopRow.setupDoneAt && !shopRow.setupSkippedAt,
+    ),
     plan,
     readiness,
     sync: sync
@@ -178,6 +180,10 @@ function scoreTone(score: number): "success" | "warning" | "critical" {
 
 export default function Index() {
   const data = useLoaderData<typeof loader>();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (data.startSetup) navigate("/app/setup", { replace: true });
+  }, [data.startSetup, navigate]);
   const {
     apiKey,
     aiAvailable,
